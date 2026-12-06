@@ -1,0 +1,571 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#0d0f14"><style>[hidden]{display:none!important}html{color-scheme:dark;background:#0d0f14}</style>
+<title>Учёт телефонов</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@600;700&display=swap">
+<style>
+/* Layout: мобильное приложение 480px, только тёмная тема, нижняя навигация из 4 пунктов, нижние шторки для деталей */
+:root{
+  --bg:#0d0f14; --surface:#171a21; --surface2:#1f232c; --fg:#eef0f6; --muted:#8a91a6; --line:#2a2f3a;
+  --accent:#6a9bff; --accent-fg:#0b1020; --pos:#3ddc97; --neg:#ff7a85; --warn:#f2b84b;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 24px rgba(0,0,0,.35);
+  --f-body:'Manrope',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --f-num:'Sora','Manrope',system-ui,-apple-system,sans-serif;
+  color-scheme:dark;
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:15px;line-height:1.4;
+  padding-block:0 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));
+  font-variant-numeric:tabular-nums;min-height:100vh}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:inherit}
+input,textarea{font:inherit;color:inherit}
+#app{max-width:480px;margin:0 auto;padding-top:14px}
+h1,h2,h3,p{margin:0}
+.num{font-family:var(--f-num);letter-spacing:-.02em}
+.pos{color:var(--pos)} .neg{color:var(--neg)} .muted{color:var(--muted)}
+
+.demo{max-width:480px;margin:10px auto 0;font-size:12px;color:var(--muted);background:var(--surface2);border:1px dashed var(--line);border-radius:10px;padding:6px 10px;text-align:center}
+.top{display:flex;align-items:baseline;justify-content:space-between;padding:6px 2px 14px}
+.top h1{font-size:22px;font-weight:800;letter-spacing:-.02em}
+.top span{color:var(--muted);font-size:13px;font-weight:600}
+
+.card{background:var(--surface);border-radius:20px;box-shadow:var(--shadow);padding:16px}
+.stack{display:flex;flex-direction:column;gap:12px}
+.hero{padding:20px 18px 18px;background:var(--accent);color:var(--accent-fg);position:relative;overflow:hidden}
+.hero .lbl{font-size:13px;font-weight:700;opacity:.8}
+.hero .big{font-size:38px;font-weight:700;margin-top:4px;line-height:1.1}
+.hero .sub{margin-top:8px;font-size:13px;font-weight:600;opacity:.85}
+.hero svg{position:absolute;right:-10px;bottom:-14px;opacity:.16}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mini .lbl{font-size:12px;color:var(--muted);font-weight:700}
+.mini .val{font-size:20px;font-weight:700;margin-top:4px}
+.mini .sub{font-size:12px;color:var(--muted);margin-top:2px;font-weight:600}
+
+.sec{display:flex;align-items:center;justify-content:space-between;margin:6px 2px 0}
+.sec h2{font-size:16px;font-weight:800}
+.seg{display:inline-flex;background:var(--surface2);border-radius:10px;padding:3px;gap:2px}
+.seg button{padding:5px 10px;border-radius:8px;font-size:12px;font-weight:700;color:var(--muted)}
+.seg button.on{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.chartinfo{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px;min-height:40px}
+.chartinfo b{font-size:22px;font-family:var(--f-num);font-weight:700;letter-spacing:-.02em}
+.chartinfo small{color:var(--muted);font-size:12px;font-weight:600}
+.chart{width:100%;height:auto;display:block;overflow:visible}
+.chart .bar{rx:3}
+.chart .bar.pos{fill:var(--pos)} .chart .bar.neg{fill:var(--neg)}
+.chart .bar.dim{opacity:.3}
+.chart .axis{stroke:var(--line);stroke-width:1}
+.chart text{fill:var(--muted);font-size:9.5px;font-weight:600;text-anchor:middle;font-family:var(--f-body)}
+.chart .hit{fill:transparent;cursor:pointer}
+
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kpi{background:var(--surface2);border-radius:14px;padding:10px 12px}
+.kpi small{display:block;font-size:11px;color:var(--muted);font-weight:700}
+.kpi b{display:block;font-size:16px;margin-top:2px;font-weight:700;font-family:var(--f-num);letter-spacing:-.02em;white-space:nowrap}
+
+.list{display:flex;flex-direction:column;gap:2px;margin:-4px -6px}
+.ev{display:flex;align-items:center;gap:12px;width:100%;padding:10px 6px;border-radius:14px}
+.ev:active{background:var(--surface2)}
+.ev-ic{flex:none;width:38px;height:38px;border-radius:12px;display:grid;place-items:center}
+.ev-ic.buy{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.ev-ic.sell{background:color-mix(in srgb,var(--pos) 15%,transparent);color:var(--pos)}
+.ev-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.ev-main b{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-main small{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-amt{flex:none;text-align:right;display:flex;flex-direction:column}
+.ev-amt b{font-size:14.5px;font-weight:700;font-family:var(--f-num);letter-spacing:-.02em}
+.ev-amt small{font-size:11.5px;color:var(--muted);font-weight:600}
+.empty{padding:22px 8px;text-align:center;color:var(--muted);font-weight:600;font-size:14px}
+
+/* календарь */
+.calhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.calhead h2{font-size:18px;font-weight:800;text-transform:capitalize}
+.calhead .nav{display:flex;gap:6px;align-items:center}
+.ibtn{width:36px;height:36px;border-radius:12px;background:var(--surface2);display:grid;place-items:center;color:var(--fg)}
+.today-btn{padding:0 12px;height:36px;border-radius:12px;background:var(--surface2);font-weight:700;font-size:13px}
+.wd,.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.wd span{text-align:center;font-size:11px;font-weight:700;color:var(--muted);padding-bottom:6px}
+.day{aspect-ratio:1/1.12;border-radius:12px;background:var(--surface2);display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:5px 2px 4px;min-width:0;position:relative}
+.day.out{background:transparent;pointer-events:none}
+.day .d{font-size:13px;font-weight:700}
+.day .p{font-size:9.5px;font-weight:800;line-height:1;white-space:nowrap}
+.day .dots{height:6px;display:flex;gap:3px}
+.day .dots i{width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.day.tod .d{color:var(--accent)}
+.day.tod{box-shadow:inset 0 0 0 1.5px var(--accent)}
+.day.sel{background:var(--accent);color:var(--accent-fg)}
+.day.sel .d,.day.sel .p{color:var(--accent-fg)}
+.day.sel .dots i{background:var(--accent-fg)}
+.day.fut{opacity:.45}
+.legend{display:flex;gap:14px;margin-top:12px;font-size:12px;color:var(--muted);font-weight:600}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.daytitle{font-size:17px;font-weight:800;text-transform:none}
+.daytitle small{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-top:1px}
+
+/* склад */
+.search{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:14px;padding:0 12px;box-shadow:var(--shadow)}
+.search input{flex:1;min-width:0;height:44px;border:0;background:transparent;outline:none;font-weight:600}
+.search svg{color:var(--muted);flex:none}
+.badge{font-size:11px;font-weight:800;padding:2px 7px;border-radius:7px;background:var(--surface2);color:var(--muted);display:inline-block}
+.badge.warn{background:color-mix(in srgb,var(--warn) 18%,transparent);color:var(--warn)}
+.badge.hot{background:color-mix(in srgb,var(--neg) 16%,transparent);color:var(--neg)}
+
+/* форма */
+.form{display:flex;flex-direction:column;gap:14px}
+.fld label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px}
+.fld input[type=text],.fld input[type=number],.fld input[type=date],.fld input[type=tel],.fld textarea,.inp{width:100%;background:var(--surface2);border:1.5px solid transparent;border-radius:12px;padding:12px 14px;outline:none;font-weight:600;min-width:0}
+.fld input:focus,.fld textarea:focus,.inp:focus{border-color:var(--accent);background:var(--surface)}
+.fld textarea{resize:none;height:76px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{padding:6px 11px;border-radius:999px;background:var(--surface2);font-size:12.5px;font-weight:700;color:var(--muted)}
+.chip:active{background:var(--accent);color:var(--accent-fg)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.slider{display:flex;align-items:center;gap:12px}
+.slider input{flex:1;accent-color:var(--accent);min-width:0}
+.slider b{width:52px;text-align:right;font-family:var(--f-num);font-size:18px}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;height:50px;border-radius:15px;background:var(--accent);color:var(--accent-fg);font-weight:800;font-size:15px}
+.btn.ghost{background:var(--surface2);color:var(--fg)}
+.btn.danger{background:color-mix(in srgb,var(--neg) 14%,transparent);color:var(--neg)}
+.btn.pos{background:var(--pos);color:#fff}
+.btn:active{filter:brightness(.92)}
+.btns{display:flex;gap:10px}
+.btns .btn{flex:1}
+
+/* навигация */
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:0 max(16px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 10px) max(16px,env(safe-area-inset-right,0px));pointer-events:none}
+#tabs .bar{max-width:480px;margin:0 auto;background:var(--surface);border-radius:22px;box-shadow:var(--shadow),0 0 0 1px var(--line);display:grid;grid-template-columns:repeat(4,1fr);align-items:center;padding:6px;pointer-events:auto}
+#tabs button{display:flex;flex-direction:column;align-items:center;gap:2px;padding:7px 0;border-radius:16px;color:var(--muted);font-size:11px;font-weight:700}
+#tabs button.on{color:var(--accent)}
+#tabs .plus{background:var(--accent);color:var(--accent-fg);width:50px;height:50px;border-radius:17px;justify-self:center;display:grid;place-items:center;padding:0}
+#tabs .plus.on{color:var(--accent-fg)}
+
+/* шторка */
+#sw{position:fixed;inset:0;z-index:40;display:none}
+#sw.open{display:block}
+#sbg{position:absolute;inset:0;background:rgba(8,10,16,.5)}
+#sheet{position:absolute;left:50%;bottom:0;transform:translateX(-50%);width:100%;max-width:480px;max-height:88vh;overflow:auto;background:var(--surface);border-radius:26px 26px 0 0;padding:10px max(18px,env(safe-area-inset-left,0px)) calc(env(safe-area-inset-bottom,0px) + 22px) max(18px,env(safe-area-inset-right,0px));animation:up .22s ease-out}
+@keyframes up{from{transform:translate(-50%,40px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
+.grab{width:42px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 14px}
+.sh-title{font-size:21px;font-weight:800;letter-spacing:-.02em}
+.sh-sub{color:var(--muted);font-weight:600;font-size:13px;margin-top:2px}
+.price-box{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:16px 0}
+.kv{display:flex;flex-direction:column;border-top:1px solid var(--line);margin-bottom:16px}
+.kv div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.kv span{color:var(--muted);font-weight:600;flex:none}
+.kv b{font-weight:700;text-align:right;min-width:0;overflow-wrap:anywhere}
+.batt{display:inline-block;width:46px;height:7px;border-radius:4px;background:var(--surface2);vertical-align:middle;margin-right:8px;overflow:hidden}
+.batt i{display:block;height:100%;border-radius:4px}
+.profit-live{margin:8px 2px 14px;font-weight:700;font-size:14px}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 96px);transform:translate(-50%,10px);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:700;font-size:13.5px;opacity:0;pointer-events:none;transition:.2s;z-index:60;max-width:90vw}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){#sheet{animation:none}#toast{transition:none}}
+</style>
+
+<div id="demo" class="demo" hidden>Демо-режим: данные ненастоящие. В Telegram здесь будут ваши телефоны.</div>
+<div id="app"></div>
+<nav id="tabs"><div class="bar">
+  <button data-act="tab" data-tab="home"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Главная</button>
+  <button data-act="tab" data-tab="calendar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Календарь</button>
+  <button class="plus" data-act="tab" data-tab="add" aria-label="Добавить телефон"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button data-act="tab" data-tab="stock"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></svg>Склад</button>
+</div></nav>
+<div id="sw"><div id="sbg" data-act="closesheet"></div><div id="sheet"></div></div>
+<div id="toast"></div>
+
+<script>
+(function(){
+'use strict';
+var $=function(s,r){return (r||document).querySelector(s)};
+var pad=function(n){return String(n).padStart(2,'0')};
+var ymd=function(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+var parseYmd=function(s){var a=s.split('-').map(Number);return new Date(a[0],a[1]-1,a[2])};
+var parseDT=function(s){return new Date(s.replace(' ','T'))};
+var dtStr=function(d,h,m){return ymd(d)+' '+pad(h)+':'+pad(m)+':00'};
+var dayOf=function(s){return s.slice(0,10)};
+var startOfDay=function(d){return new Date(d.getFullYear(),d.getMonth(),d.getDate())};
+var MONTHS=['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+var MONTHS_IN=['январе','феврале','марте','апреле','мае','июне','июле','августе','сентябре','октябре','ноябре','декабре'];
+var MONTHS_GEN=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+var MONTHS_SH=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+var WD_FULL=['воскресенье','понедельник','вторник','среда','четверг','пятница','суббота'];
+var WD_SH=['Вс','Пн','Вт','Ср','Чт','Пт','Сб'];
+var esc=function(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+var money=function(n){n=Math.round(n||0);return (n<0?'−':'')+Math.abs(n).toLocaleString('ru-RU')+' ₽'};
+var signed=function(n){n=Math.round(n||0);return (n>0?'+':n<0?'−':'')+Math.abs(n).toLocaleString('ru-RU')+' ₽'};
+var short=function(n){var a=Math.abs(n);var t=a>=1000?(a/1000).toFixed(a>=10000?0:1).replace('.0','')+'к':String(a);return (n>0?'+':n<0?'−':'')+t};
+var profitOf=function(p){return p.sell_price-p.buy_price-p.extra_cost};
+function parseMoney(s){s=String(s).toLowerCase().replace(/\s/g,'').replace(',','.').replace(/₽|руб|р/g,'');var m=s.match(/^(\d+(?:\.\d+)?)(к|k|тыс)?$/);if(!m)return null;var v=parseFloat(m[1]);if(m[2])v*=1000;return Math.round(v)}
+
+/* ---------- Telegram ---------- */
+var tg=null,DEMO=true;
+function haptic(){try{tg&&tg.HapticFeedback&&tg.HapticFeedback.impactOccurred('light')}catch(e){}}
+
+/* ---------- данные ---------- */
+var phones=[];
+function rng(seed){return function(){seed=(seed*1664525+1013904223)%4294967296;return seed/4294967296}}
+function makeDemo(){
+  var r=rng(11),today=startOfDay(new Date()),list=[],id=1;
+  var models=[['iPhone 11 64GB',17000],['iPhone 12 128GB',25000],['iPhone 13 128GB',33000],['iPhone 13 Pro 256GB',47000],['iPhone 14 128GB',42000],['iPhone 14 Pro 256GB',64000],['iPhone XR 64GB',11000],['iPhone 15 128GB',55000],['Samsung S22 256GB',27000]];
+  var colors=['Чёрный','Белый','Синий','Графитовый','Красный','Золотой'];
+  var screens=['Чистый','Микроцарапины','Царапины','Скол в углу'];
+  var bodies=['Идеал','Потёртости на рамке','Царапины на задней крышке','Вмятина сверху'];
+  var sources=['Авито','Юла','Знакомый','Магазин'];
+  var pick=function(a){return a[Math.floor(r()*a.length)]};
+  for(var i=0;i<48;i++){
+    var m=pick(models),ago=Math.floor(r()*70);
+    var buy=Math.round(m[1]*(0.88+r()*0.14)/500)*500;
+    var bd=new Date(today);bd.setDate(bd.getDate()-ago);
+    var p={id:id++,model:m[0],color:pick(colors),battery:Math.round(76+r()*24),cycles:Math.round(80+r()*520),screen:pick(screens),body:pick(bodies),
+      imei:'35'+String(Math.floor(r()*1e13)).padStart(13,'0'),buy_price:buy,buy_date:dtStr(bd,9+Math.floor(r()*10),Math.floor(r()*60)),source:pick(sources),note:'',
+      extra_cost:r()<0.25?pick([500,1000,1500,2500]):0,status:'stock',sell_price:null,sell_date:null};
+    if(ago>=2&&r()<0.72){
+      var hold=1+Math.floor(r()*Math.min(ago,12)),sd=new Date(bd);sd.setDate(sd.getDate()+hold);
+      if(sd<=today){p.status='sold';p.sell_price=Math.round(buy*(r()<0.1?0.95:1.07+r()*0.2)/500)*500;p.sell_date=dtStr(sd,11+Math.floor(r()*9),Math.floor(r()*60))}
+    }
+    list.push(p);
+  }
+  return list;
+}
+var CHUNK=6;
+function cs(method,args){return new Promise(function(res,rej){var cb=function(err,val){if(err)rej(new Error(String(err)));else res(val)};try{var c=tg.CloudStorage;c[method].apply(c,args.concat([cb]))}catch(e){rej(e)}})}
+var FIELDS=['id','model','color','battery','cycles','screen','body','imei','buy_price','buy_date','source','note','extra_cost','status','sell_price','sell_date'];
+var LIM={model:60,color:30,screen:120,body:120,imei:30,source:40,note:200};
+function pack(p){return FIELDS.map(function(k){return p[k]===undefined?null:p[k]})}
+function unpack(a){var o={};FIELDS.forEach(function(k,i){o[k]=a[i]});return o}
+function clip(p){Object.keys(LIM).forEach(function(k){if(p[k])p[k]=String(p[k]).slice(0,LIM[k])});return p}
+function saveChunk(c){
+  var list=phones.filter(function(p){return Math.floor(p.id/CHUNK)===c}),key='c'+c;
+  if(!list.length)return cs('removeItem',[key]);
+  return cs('setItem',[key,JSON.stringify(list.map(pack))]);
+}
+function loadCloud(){
+  return cs('getKeys',[]).then(function(keys){
+    keys=keys.filter(function(k){return /^c\d+$/.test(k)});
+    if(!keys.length)return [];
+    return cs('getItems',[keys]).then(function(vals){
+      var out=[];keys.forEach(function(k){try{JSON.parse(vals[k]||'[]').forEach(function(a){out.push(unpack(a))})}catch(e){}});return out;
+    });
+  });
+}
+function persist(id){return DEMO?Promise.resolve():saveChunk(Math.floor(id/CHUNK))}
+function nextId(){return phones.reduce(function(m,p){return Math.max(m,p.id)},0)+1}
+var Store={
+  load:function(){if(DEMO){phones=makeDemo();return Promise.resolve()}return loadCloud().then(function(l){phones=l})},
+  add:function(v){
+    var p=clip(Object.assign({id:nextId(),extra_cost:0,status:'stock',sell_price:null,sell_date:null},v));
+    phones.push(p);
+    return persist(p.id).then(function(){return p}).catch(function(e){phones.pop();throw e});
+  },
+  mut:function(id,fn){
+    var p=get(id),b=Object.assign({},p);fn(p);
+    return persist(id).then(function(){return p}).catch(function(e){Object.assign(p,b);throw e});
+  },
+  sell:function(id,price,date){return Store.mut(id,function(p){p.status='sold';p.sell_price=price;p.sell_date=date})},
+  expense:function(id,amount){return Store.mut(id,function(p){p.extra_cost+=amount})},
+  unsell:function(id){return Store.mut(id,function(p){p.status='stock';p.sell_price=null;p.sell_date=null})},
+  remove:function(id){
+    var b=phones.slice();phones=phones.filter(function(p){return p.id!==id});
+    return persist(id).catch(function(e){phones=b;throw e});
+  },
+  importList:function(list){
+    var b=phones.slice(),chunks={},id=nextId(),added=0;
+    list.forEach(function(x){
+      if(!x||typeof x.model!=='string'||typeof x.buy_price!=='number'||typeof x.buy_date!=='string')return;
+      var p=clip({id:id++,model:x.model,color:x.color||null,battery:x.battery==null?null:Number(x.battery),cycles:x.cycles==null?null:Number(x.cycles),screen:x.screen||null,body:x.body||null,imei:x.imei||null,
+        buy_price:x.buy_price,buy_date:x.buy_date.length===10?x.buy_date+' 12:00:00':x.buy_date,source:x.source||null,note:x.note||null,extra_cost:Number(x.extra_cost)||0,
+        status:x.status==='sold'&&typeof x.sell_price==='number'&&x.sell_date?'sold':'stock',sell_price:x.sell_price==null?null:x.sell_price,sell_date:x.sell_date?(x.sell_date.length===10?x.sell_date+' 12:00:00':x.sell_date):null});
+      phones.push(p);chunks[Math.floor(p.id/CHUNK)]=1;added++;
+    });
+    var seq=Promise.resolve();
+    Object.keys(chunks).forEach(function(c){seq=seq.then(function(){return DEMO?null:saveChunk(Number(c))})});
+    return seq.then(function(){return added}).catch(function(e){phones=b;throw e});
+  }
+};
+function get(id){return phones.find(function(p){return p.id===id})}
+var sold=function(){return phones.filter(function(p){return p.status==='sold'})};
+var stockList=function(){return phones.filter(function(p){return p.status==='stock'})};
+function sumProfit(a,b){var n=0,t=0,rev=0;sold().forEach(function(p){var d=dayOf(p.sell_date);if(d>=a&&d<=b){n++;t+=profitOf(p);rev+=p.sell_price}});return {n:n,profit:t,rev:rev}}
+function daysOnStock(p){return Math.max(0,Math.floor((Date.now()-parseDT(p.buy_date).getTime())/86400000))}
+
+/* ---------- состояние ---------- */
+var now0=new Date();
+var S={tab:'home',range:'7',barSel:-1,calY:now0.getFullYear(),calM:now0.getMonth(),selDay:ymd(now0),q:'',sheetId:null,mode:null};
+
+/* ---------- иконки ---------- */
+var IC={
+  down:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg>',
+  up:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg>',
+  prev:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>',
+  next:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg>',
+  search:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>',
+  coins:'<svg width="120" height="120" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="10"/></svg>'
+};
+
+/* ---------- график ---------- */
+function chartSeries(range){
+  var today=startOfDay(new Date()),items=[],i,d,key;
+  if(range==='12'){
+    for(i=11;i>=0;i--){d=new Date(today.getFullYear(),today.getMonth()-i,1);key=d.getFullYear()+'-'+pad(d.getMonth()+1);
+      var v=0;sold().forEach(function(p){if(p.sell_date.slice(0,7)===key)v+=profitOf(p)});
+      items.push({label:MONTHS_SH[d.getMonth()],value:v,title:MONTHS[d.getMonth()]+' '+d.getFullYear()})}
+  }else{
+    var n=range==='7'?7:30;
+    for(i=n-1;i>=0;i--){d=new Date(today);d.setDate(d.getDate()-i);key=ymd(d);
+      var s=0;sold().forEach(function(p){if(dayOf(p.sell_date)===key)s+=profitOf(p)});
+      items.push({label:n===7?WD_SH[d.getDay()]:String(d.getDate()),value:s,title:d.getDate()+' '+MONTHS_GEN[d.getMonth()]})}
+  }
+  return items;
+}
+function chartHtml(){
+  var items=chartSeries(S.range),W=340,H=168,top=12,bot=22,plotH=H-top-bot;
+  var total=items.reduce(function(a,b){return a+b.value},0);
+  var max=Math.max.apply(null,items.map(function(x){return x.value}).concat([0])),min=Math.min.apply(null,items.map(function(x){return x.value}).concat([0]));
+  if(max===min)max=1;
+  var y=function(v){return top+(max-v)/(max-min)*plotH},y0=y(0),step=W/items.length,bw=Math.max(4,step*0.6);
+  var every=items.length>14?5:1,g='';
+  g+='<line class="axis" x1="0" x2="'+W+'" y1="'+y0.toFixed(1)+'" y2="'+y0.toFixed(1)+'"/>';
+  items.forEach(function(it,i){
+    var x=i*step+(step-bw)/2,cls=(it.value>=0?'pos':'neg')+(S.barSel>=0&&S.barSel!==i?' dim':'');
+    if(it.value!==0){var yy=y(it.value),h=Math.max(2,Math.abs(yy-y0));
+      g+='<rect class="bar '+cls+'" x="'+x.toFixed(1)+'" y="'+(it.value>0?(y0-h):y0).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="3"/>'}
+    else g+='<rect class="bar pos dim" x="'+x.toFixed(1)+'" y="'+(y0-2).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="2" rx="1"/>';
+    if(i%every===0||(every>1&&i===items.length-1&&false))g+='<text x="'+(i*step+step/2).toFixed(1)+'" y="'+(H-6)+'">'+esc(it.label)+'</text>';
+    g+='<rect class="hit" data-act="bar" data-i="'+i+'" x="'+(i*step).toFixed(1)+'" y="0" width="'+step.toFixed(1)+'" height="'+H+'"/>';
+  });
+  var sel=S.barSel>=0?items[S.barSel]:null;
+  var big=sel?sel.value:total,cap=sel?sel.title:(S.range==='7'?'за 7 дней':S.range==='30'?'за 30 дней':'за 12 месяцев');
+  return '<div class="chartinfo"><b class="'+(big>0?'pos':big<0?'neg':'')+'">'+signed(big)+'</b><small>'+esc(cap)+'</small></div>'+
+    '<svg class="chart" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Прибыль по периодам">'+g+'</svg>';
+}
+
+/* ---------- события ---------- */
+function eventsAll(){
+  var ev=[];phones.forEach(function(p){ev.push({t:p.buy_date,type:'buy',p:p});if(p.status==='sold')ev.push({t:p.sell_date,type:'sell',p:p})});
+  ev.sort(function(a,b){return a.t<b.t?1:-1});return ev;
+}
+function evItem(e){
+  var p=e.p,buy=e.type==='buy',time=e.t.slice(11,16);
+  var sub=buy?[p.color,p.battery!=null?'АКБ '+p.battery+'%':'',p.source].filter(Boolean).join(' · '):[p.color,'куплен за '+money(p.buy_price)].filter(Boolean).join(' · ');
+  var amt=buy?'<b>'+money(p.buy_price)+'</b><small>покупка</small>':'<b class="'+(profitOf(p)>=0?'pos':'neg')+'">'+signed(profitOf(p))+'</b><small>продан за '+money(p.sell_price)+'</small>';
+  return '<button class="ev" data-act="open" data-id="'+p.id+'"><span class="ev-ic '+(buy?'buy':'sell')+'">'+(buy?IC.down:IC.up)+'</span>'+
+    '<span class="ev-main"><b>'+esc(p.model)+'</b><small>'+(buy?'Куплен':'Продан')+' · '+time+(sub?' · '+esc(sub):'')+'</small></span><span class="ev-amt">'+amt+'</span></button>';
+}
+
+/* ---------- экраны ---------- */
+function viewHome(){
+  var t=new Date(),today=ymd(t),wk=new Date(t);wk.setDate(wk.getDate()-((t.getDay()+6)%7));
+  var ms=ymd(new Date(t.getFullYear(),t.getMonth(),1));
+  var pm=new Date(t.getFullYear(),t.getMonth()-1,1);
+  var pmS=ymd(pm),pmE=ymd(new Date(t.getFullYear(),t.getMonth(),0));
+  var dS=sumProfit(today,today),wS=sumProfit(ymd(wk),today),mS=sumProfit(ms,today),pS=sumProfit(pmS,pmE);
+  var st=stockList(),frozen=st.reduce(function(a,p){return a+p.buy_price+p.extra_cost},0);
+  var all=sold(),avgDays=all.length?all.reduce(function(a,p){return a+(parseDT(p.sell_date)-parseDT(p.buy_date))/86400000},0)/all.length:0;
+  var margin=all.length?(all.reduce(function(a,p){return a+profitOf(p)},0)/all.reduce(function(a,p){return a+p.buy_price+p.extra_cost},0)*100):0;
+  var recent=eventsAll().slice(0,6).map(evItem).join('');
+  return '<div class="top"><h1>Мои телефоны</h1><span>'+t.getDate()+' '+MONTHS_GEN[t.getMonth()]+'</span></div><div class="stack">'+
+    '<div class="card hero"><div class="lbl">Прибыль в '+MONTHS_IN[t.getMonth()]+'</div><div class="big num">'+signed(mS.profit)+'</div>'+
+      '<div class="sub">'+mS.n+' '+plural(mS.n,'продажа','продажи','продаж')+' · прошлый месяц '+signed(pS.profit)+'</div>'+
+      '<svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 17l6-6 4 4 8-8M15 7h6v6"/></svg></div>'+
+    '<div class="two"><div class="card mini"><div class="lbl">Сегодня</div><div class="val num '+(dS.profit>0?'pos':dS.profit<0?'neg':'')+'">'+signed(dS.profit)+'</div><div class="sub">'+dS.n+' '+plural(dS.n,'продажа','продажи','продаж')+'</div></div>'+
+      '<div class="card mini"><div class="lbl">Неделя</div><div class="val num '+(wS.profit>0?'pos':wS.profit<0?'neg':'')+'">'+signed(wS.profit)+'</div><div class="sub">'+wS.n+' '+plural(wS.n,'продажа','продажи','продаж')+'</div></div></div>'+
+    '<div class="card"><div class="sec" style="margin:0 0 12px"><h2>Прибыль</h2><div class="seg">'+
+      ['7|7 дн','30|30 дн','12|Год'].map(function(s){var a=s.split('|');return '<button data-act="range" data-r="'+a[0]+'" class="'+(S.range===a[0]?'on':'')+'">'+a[1]+'</button>'}).join('')+
+    '</div></div><div id="chartbox">'+chartHtml()+'</div></div>'+
+    '<div class="card"><div class="kpis"><div class="kpi"><small>На складе</small><b>'+st.length+' шт.</b></div><div class="kpi"><small>Вложено</small><b>'+short(frozen).replace('+','')+' ₽</b></div><div class="kpi"><small>Срок продажи</small><b>'+(all.length?avgDays.toFixed(1)+' дн.':'—')+'</b></div></div>'+
+      '<p class="muted" style="font-size:12.5px;font-weight:600;margin-top:10px">Средняя маржа по всем продажам: <b class="'+(margin>=0?'pos':'neg')+'">'+margin.toFixed(1).replace('.',',')+'%</b></p></div>'+
+    '<div class="sec"><h2>Последние операции</h2></div><div class="card"><div class="list">'+(recent||'<div class="empty">Пока пусто. Добавьте первый телефон кнопкой «+».</div>')+'</div></div><button class="btn ghost" data-act="backup">Резервная копия данных</button></div>';
+}
+function plural(n,a,b,c){n=Math.abs(n)%100;var m=n%10;if(n>10&&n<20)return c;if(m>1&&m<5)return b;if(m===1)return a;return c}
+
+function viewCal(){
+  var y=S.calY,m=S.calM,first=new Date(y,m,1),lead=(first.getDay()+6)%7,dim=new Date(y,m+1,0).getDate(),todayK=ymd(new Date());
+  var map={};
+  phones.forEach(function(p){var b=dayOf(p.buy_date);(map[b]=map[b]||{buy:0,prof:0,sold:0}).buy++;
+    if(p.status==='sold'){var s=dayOf(p.sell_date);(map[s]=map[s]||{buy:0,prof:0,sold:0}).sold++;map[s].prof+=profitOf(p)}});
+  var cells='';for(var i=0;i<lead;i++)cells+='<div class="day out"></div>';
+  for(var d=1;d<=dim;d++){
+    var k=y+'-'+pad(m+1)+'-'+pad(d),info=map[k]||{buy:0,prof:0,sold:0};
+    var cls='day'+(k===todayK?' tod':'')+(k===S.selDay?' sel':'')+(k>todayK?' fut':'');
+    cells+='<button class="'+cls+'" data-act="calday" data-k="'+k+'"><span class="d">'+d+'</span>'+
+      '<span class="p '+(info.prof>0?'pos':info.prof<0?'neg':'')+'">'+(info.sold?short(info.prof):'')+'</span>'+
+      '<span class="dots">'+(info.buy?'<i></i>':'')+'</span></button>';
+  }
+  var mStart=y+'-'+pad(m+1)+'-01',mEnd=y+'-'+pad(m+1)+'-'+pad(dim),ms=sumProfit(mStart,mEnd);
+  var boughtM=phones.filter(function(p){var b=dayOf(p.buy_date);return b>=mStart&&b<=mEnd});
+  var sd=parseYmd(S.selDay);
+  var bought=phones.filter(function(p){return dayOf(p.buy_date)===S.selDay}),soldD=sold().filter(function(p){return dayOf(p.sell_date)===S.selDay});
+  var spent=bought.reduce(function(a,p){return a+p.buy_price},0),rev=soldD.reduce(function(a,p){return a+p.sell_price},0),prof=soldD.reduce(function(a,p){return a+profitOf(p)},0);
+  var ev=eventsAll().filter(function(e){return dayOf(e.t)===S.selDay}).reverse();
+  return '<div class="top"><h1>Календарь</h1><span>'+(ms.n)+' '+plural(ms.n,'продажа','продажи','продаж')+' · '+boughtM.length+' '+plural(boughtM.length,'покупка','покупки','покупок')+'</span></div><div class="stack">'+
+    '<div class="card"><div class="calhead"><h2>'+MONTHS[m]+' '+y+'</h2><div class="nav"><button class="today-btn" data-act="caltoday">Сегодня</button>'+
+      '<button class="ibtn" data-act="calprev" aria-label="Предыдущий месяц">'+IC.prev+'</button><button class="ibtn" data-act="calnext" aria-label="Следующий месяц">'+IC.next+'</button></div></div>'+
+      '<div class="wd">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(function(w){return '<span>'+w+'</span>'}).join('')+'</div><div class="grid">'+cells+'</div>'+
+      '<div class="legend"><span><i style="background:var(--accent)"></i>куплен телефон</span><span><i style="background:var(--pos)"></i>прибыль с продаж</span></div></div>'+
+    '<div class="card"><div class="daytitle">'+sd.getDate()+' '+MONTHS_GEN[sd.getMonth()]+'<small>'+WD_FULL[sd.getDay()]+(S.selDay===todayK?' · сегодня':'')+'</small></div>'+
+      '<div class="kpis" style="margin:14px 0 10px"><div class="kpi"><small>Куплено</small><b>'+bought.length+' · '+short(spent).replace('+','')+'</b></div><div class="kpi"><small>Продано</small><b>'+soldD.length+' · '+short(rev).replace('+','')+'</b></div><div class="kpi"><small>Прибыль</small><b class="'+(prof>0?'pos':prof<0?'neg':'')+'">'+(soldD.length?short(prof):'0')+'</b></div></div>'+
+      '<div class="list">'+(ev.length?ev.map(evItem).join(''):'<div class="empty">В этот день покупок и продаж не было</div>')+'</div></div></div>';
+}
+
+function stockItems(){
+  var q=S.q.trim().toLowerCase();
+  var l=stockList().filter(function(p){return !q||(p.model+' '+(p.color||'')+' '+(p.imei||'')+' '+(p.source||'')).toLowerCase().indexOf(q)>=0}).sort(function(a,b){return a.buy_date<b.buy_date?-1:1});
+  if(!l.length)return '<div class="empty">'+(q?'Ничего не найдено':'Склад пуст')+'</div>';
+  return l.map(function(p){var d=daysOnStock(p),bc=d>30?'hot':d>14?'warn':'';
+    return '<button class="ev" data-act="open" data-id="'+p.id+'"><span class="ev-ic buy">'+IC.down+'</span><span class="ev-main"><b>'+esc(p.model)+'</b><small>'+esc([p.color,p.battery!=null?'АКБ '+p.battery+'%':''].filter(Boolean).join(' · '))+'</small></span>'+
+      '<span class="ev-amt"><b>'+money(p.buy_price+p.extra_cost)+'</b><small><span class="badge '+bc+'">'+d+' '+plural(d,'день','дня','дней')+'</span></small></span></button>'}).join('');
+}
+function viewStock(){
+  var st=stockList(),frozen=st.reduce(function(a,p){return a+p.buy_price+p.extra_cost},0);
+  return '<div class="top"><h1>Склад</h1><span>'+st.length+' шт. · '+money(frozen)+'</span></div><div class="stack">'+
+    '<label class="search">'+IC.search+'<input id="q" type="text" placeholder="Модель, цвет или IMEI" value="'+esc(S.q)+'" autocomplete="off"></label>'+
+    '<div class="card"><div class="list" id="stocklist">'+stockItems()+'</div></div></div>';
+}
+
+var SCREENS=['Идеал','Микроцарапины','Царапины','Скол или трещина'],BODIES=['Идеал','Потёртости','Царапины на крышке','Вмятины'],SOURCES=['Авито','Юла','Знакомый','Магазин'];
+function chips(target,arr){return '<div class="chips">'+arr.map(function(v){return '<button type="button" class="chip" data-act="chip" data-t="'+target+'" data-v="'+esc(v)+'">'+esc(v)+'</button>'}).join('')+'</div>'}
+function viewAdd(){
+  return '<div class="top"><h1>Новый телефон</h1><span>покупка</span></div><div class="card"><div class="form">'+
+    '<div class="fld"><label for="f-model">Модель и память</label><input id="f-model" type="text" placeholder="iPhone 13 128GB" autocomplete="off"></div>'+
+    '<div class="row2"><div class="fld"><label for="f-color">Цвет</label><input id="f-color" type="text" placeholder="Чёрный"></div>'+
+    '<div class="fld"><label for="f-cycles">Циклы зарядки</label><input id="f-cycles" type="number" inputmode="numeric" placeholder="312"></div></div>'+
+    '<div class="fld"><label for="f-battery">Состояние АКБ</label><div class="slider"><input id="f-battery" type="range" min="50" max="100" value="85"><b id="battv">85%</b></div></div>'+
+    '<div class="fld"><label for="f-screen">Экран</label><input id="f-screen" type="text" placeholder="Опишите царапины">'+chips('f-screen',SCREENS)+'</div>'+
+    '<div class="fld"><label for="f-body">Корпус</label><input id="f-body" type="text" placeholder="Опишите состояние корпуса">'+chips('f-body',BODIES)+'</div>'+
+    '<div class="fld"><label for="f-imei">IMEI или серийный номер</label><input id="f-imei" type="text" inputmode="numeric" placeholder="необязательно"></div>'+
+    '<div class="row2"><div class="fld"><label for="f-price">Купил за, ₽</label><input id="f-price" type="text" inputmode="decimal" placeholder="30000 или 30к"></div>'+
+    '<div class="fld"><label for="f-date">Дата покупки</label><input id="f-date" type="date" value="'+ymd(new Date())+'"></div></div>'+
+    '<div class="fld"><label for="f-source">Где купил</label><input id="f-source" type="text" placeholder="Авито, магазин, человек">'+chips('f-source',SOURCES)+'</div>'+
+    '<div class="fld"><label for="f-note">Заметка</label><textarea id="f-note" placeholder="Комплект, чек, гарантия, дефекты"></textarea></div>'+
+    '<button class="btn" data-act="submit">Сохранить телефон</button></div></div>';
+}
+
+/* ---------- шторка ---------- */
+function sheetHtml(p){
+  var sold_=p.status==='sold',pr=sold_?profitOf(p):null,bc=p.battery>=85?'var(--pos)':p.battery>=75?'var(--warn)':'var(--neg)';
+  var head='<div class="grab"></div><div class="sh-title">'+esc(p.model)+'</div><div class="sh-sub">'+esc([p.color,sold_?'продан '+p.sell_date.slice(8,10)+'.'+p.sell_date.slice(5,7):'на складе '+daysOnStock(p)+' '+plural(daysOnStock(p),'день','дня','дней')].filter(Boolean).join(' · '))+'</div>';
+  var box='<div class="price-box"><div class="kpi"><small>Куплен</small><b>'+money(p.buy_price)+'</b></div><div class="kpi"><small>Расходы</small><b>'+money(p.extra_cost)+'</b></div>'+
+    (sold_?'<div class="kpi"><small>Прибыль</small><b class="'+(pr>=0?'pos':'neg')+'">'+signed(pr)+'</b></div>':'<div class="kpi"><small>Себестоимость</small><b>'+money(p.buy_price+p.extra_cost)+'</b></div>')+'</div>';
+  var kv='<div class="kv">'+
+    '<div><span>АКБ</span><b><span class="batt"><i style="width:'+(p.battery||0)+'%;background:'+bc+'"></i></span>'+(p.battery!=null?p.battery+'%':'—')+'</b></div>'+
+    '<div><span>Циклы зарядки</span><b>'+(p.cycles!=null?p.cycles:'—')+'</b></div>'+
+    '<div><span>Экран</span><b>'+esc(p.screen||'—')+'</b></div><div><span>Корпус</span><b>'+esc(p.body||'—')+'</b></div>'+
+    (p.imei?'<div><span>IMEI</span><b>'+esc(p.imei)+'</b></div>':'')+
+    '<div><span>Куплен</span><b>'+p.buy_date.slice(8,10)+'.'+p.buy_date.slice(5,7)+'.'+p.buy_date.slice(0,4)+(p.source?' · '+esc(p.source):'')+'</b></div>'+
+    (sold_?'<div><span>Продан за</span><b>'+money(p.sell_price)+' · '+p.sell_date.slice(8,10)+'.'+p.sell_date.slice(5,7)+'.'+p.sell_date.slice(0,4)+'</b></div>':'')+
+    (p.note?'<div><span>Заметка</span><b>'+esc(p.note)+'</b></div>':'')+'</div>';
+  var act;
+  if(S.mode==='sell'){
+    act='<div class="fld"><label for="s-price">За сколько продал, ₽</label><input id="s-price" class="inp" type="text" inputmode="decimal" placeholder="38000 или 38к" autocomplete="off"></div>'+
+      '<div class="fld" style="margin-top:10px"><label for="s-date">Дата продажи</label><input id="s-date" class="inp" type="date" value="'+ymd(new Date())+'"></div>'+
+      '<div class="profit-live muted" id="plive">Введите цену, чтобы увидеть прибыль</div><div class="btns"><button class="btn ghost" data-act="cancelmode">Отмена</button><button class="btn pos" data-act="dosell">Записать продажу</button></div>';
+  }else if(S.mode==='exp'){
+    act='<div class="fld"><label for="e-amt">Сколько потратил, ₽</label><input id="e-amt" class="inp" type="text" inputmode="decimal" placeholder="Ремонт, стекло, доставка" autocomplete="off"></div>'+
+      '<div class="btns" style="margin-top:14px"><button class="btn ghost" data-act="cancelmode">Отмена</button><button class="btn" data-act="doexp">Добавить расход</button></div>';
+  }else if(S.mode==='del'){
+    act='<p class="muted" style="font-weight:600;margin-bottom:12px">Запись удалится навсегда. Продолжить?</p><div class="btns"><button class="btn ghost" data-act="cancelmode">Отмена</button><button class="btn danger" data-act="dodel">Да, удалить</button></div>';
+  }else if(sold_){
+    act='<div class="btns"><button class="btn ghost" data-act="dounsell">Вернуть на склад</button><button class="btn danger" data-act="delmode">Удалить</button></div>';
+  }else{
+    act='<div class="btns" style="margin-bottom:10px"><button class="btn pos" data-act="sellmode">Продал</button><button class="btn ghost" data-act="expmode">Расход</button></div><button class="btn danger" data-act="delmode" style="height:44px">Удалить</button>';
+  }
+  return head+box+kv+act;
+}
+function backupHtml(){return '<div class="grab"></div><div class="sh-title">Резервная копия</div><div class="sh-sub">Данные хранятся в вашем Telegram. Раз в неделю сохраняйте копию в «Избранное».</div>'+
+  '<div class="fld" style="margin-top:16px"><label for="bk-out">Все записи: '+phones.length+'</label><textarea id="bk-out" class="inp" readonly style="height:84px">'+esc(JSON.stringify(phones))+'</textarea></div>'+
+  '<button class="btn" data-act="bkcopy" style="margin:10px 0 20px">Скопировать копию</button>'+
+  '<div class="fld"><label for="bk-in">Загрузить копию</label><textarea id="bk-in" class="inp" style="height:84px" placeholder="Вставьте сюда текст копии"></textarea></div>'+
+  '<button class="btn ghost" data-act="bkimport" style="margin-top:10px">Добавить записи из копии</button>'}
+function renderSheet(){if(S.sheetId==='backup'){$('#sheet').innerHTML=backupHtml();return}var p=get(S.sheetId);if(!p){closeSheet();return}$('#sheet').innerHTML=sheetHtml(p);
+  var f=$('#s-price')||$('#e-amt');if(f)setTimeout(function(){try{f.focus()}catch(e){}},50)}
+function openSheet(id){S.sheetId=id;S.mode=null;$('#sw').classList.add('open');renderSheet()}
+function closeSheet(){S.sheetId=null;S.mode=null;$('#sw').classList.remove('open')}
+
+/* ---------- рендер ---------- */
+function render(){
+  var v={home:viewHome,calendar:viewCal,stock:viewStock,add:viewAdd}[S.tab]();
+  $('#app').innerHTML=v;
+  document.querySelectorAll('#tabs [data-tab]').forEach(function(b){b.classList.toggle('on',b.dataset.tab===S.tab)});
+}
+function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(function(){t.classList.remove('show')},2300)}
+function fail(e){toast('Не получилось: '+(e&&e.message?String(e.message).slice(0,80):'ошибка'))}
+
+document.addEventListener('click',function(e){
+  var el=e.target.closest('[data-act]');if(!el)return;
+  var a=el.dataset.act,id=el.dataset.id?Number(el.dataset.id):null;
+  switch(a){
+    case 'tab':haptic();S.tab=el.dataset.tab;S.barSel=-1;render();window.scrollTo(0,0);break;
+    case 'range':S.range=el.dataset.r;S.barSel=-1;render();break;
+    case 'bar':var i=Number(el.dataset.i);S.barSel=S.barSel===i?-1:i;$('#chartbox').innerHTML=chartHtml();break;
+    case 'open':haptic();openSheet(id);break;
+    case 'closesheet':closeSheet();break;
+    case 'backup':S.sheetId='backup';S.mode=null;$('#sw').classList.add('open');renderSheet();break;
+    case 'bkcopy':var bo=$('#bk-out');bo.select();var okc=function(){toast('Копия скопирована')};
+      try{navigator.clipboard.writeText(bo.value).then(okc,function(){document.execCommand('copy');okc()})}catch(x){try{document.execCommand('copy');okc()}catch(y){toast('Выделите текст и скопируйте вручную')}}break;
+    case 'bkimport':var raw=$('#bk-in').value.trim(),arr;
+      try{arr=JSON.parse(raw)}catch(x){toast('Это не похоже на копию');break}
+      if(!Array.isArray(arr)){toast('Это не похоже на копию');break}
+      arr=arr.map(function(x){return Array.isArray(x)?unpack(x):x});
+      Store.importList(arr).then(function(n){closeSheet();render();toast('Добавлено записей: '+n)}).catch(fail);break;
+    case 'calprev':S.calM--;if(S.calM<0){S.calM=11;S.calY--}render();break;
+    case 'calnext':S.calM++;if(S.calM>11){S.calM=0;S.calY++}render();break;
+    case 'caltoday':var n=new Date();S.calY=n.getFullYear();S.calM=n.getMonth();S.selDay=ymd(n);render();break;
+    case 'calday':haptic();S.selDay=el.dataset.k;render();break;
+    case 'chip':var t=document.getElementById(el.dataset.t);if(t){t.value=el.dataset.v;t.focus()}break;
+    case 'submit':submitForm();break;
+    case 'sellmode':S.mode='sell';renderSheet();break;
+    case 'expmode':S.mode='exp';renderSheet();break;
+    case 'delmode':S.mode='del';renderSheet();break;
+    case 'cancelmode':S.mode=null;renderSheet();break;
+    case 'dosell':doSell();break;
+    case 'doexp':doExp();break;
+    case 'dodel':var did=S.sheetId;Store.remove(did).then(function(){closeSheet();render();toast('Запись удалена')}).catch(fail);break;
+    case 'dounsell':var uid=S.sheetId;Store.unsell(uid).then(function(){renderSheet();render();toast('Телефон снова на складе')}).catch(fail);break;
+  }
+});
+document.addEventListener('input',function(e){
+  var t=e.target;
+  if(t.id==='f-battery')$('#battv').textContent=t.value+'%';
+  else if(t.id==='q'){S.q=t.value;$('#stocklist').innerHTML=stockItems()}
+  else if(t.id==='s-price'){var p=get(S.sheetId),v=parseMoney(t.value),box=$('#plive');
+    if(v==null){box.className='profit-live muted';box.textContent='Введите цену, чтобы увидеть прибыль'}
+    else{var pr=v-p.buy_price-p.extra_cost;box.className='profit-live '+(pr>=0?'pos':'neg');box.textContent='Прибыль: '+signed(pr)}}
+});
+function doSell(){
+  var v=parseMoney($('#s-price').value),date=$('#s-date').value||ymd(new Date());
+  if(v==null||v<=0){toast('Введите цену продажи, например 38000');return}
+  var n=new Date(),when=date+' '+(date===ymd(n)?pad(n.getHours())+':'+pad(n.getMinutes())+':00':'12:00:00');
+  Store.sell(S.sheetId,v,when).then(function(p){S.mode=null;renderSheet();render();toast('Продажа записана: '+signed(profitOf(p)))}).catch(fail);
+}
+function doExp(){
+  var v=parseMoney($('#e-amt').value);if(v==null||v<=0){toast('Введите сумму расхода');return}
+  Store.expense(S.sheetId,v).then(function(){S.mode=null;renderSheet();render();toast('Расход добавлен')}).catch(fail);
+}
+function submitForm(){
+  var g=function(id){return document.getElementById(id).value.trim()};
+  var model=g('f-model'),price=parseMoney(g('f-price'));
+  if(!model){toast('Укажите модель');return}
+  if(price==null||price<=0){toast('Укажите цену покупки, например 30000');return}
+  var date=g('f-date')||ymd(new Date()),n=new Date();
+  var v={model:model,color:g('f-color')||null,battery:Number(g('f-battery')),cycles:g('f-cycles')?Number(g('f-cycles')):null,screen:g('f-screen')||null,body:g('f-body')||null,imei:g('f-imei')||null,
+    buy_price:price,buy_date:date+' '+(date===ymd(n)?pad(n.getHours())+':'+pad(n.getMinutes())+':00':'12:00:00'),source:g('f-source')||null,note:g('f-note')||null};
+  Store.add(v).then(function(){S.tab='stock';S.q='';render();window.scrollTo(0,0);toast('Телефон добавлен')}).catch(fail);
+}
+
+/* ---------- запуск ---------- */
+var started=false;
+function boot(){
+  if(started)return;started=true;
+  tg=window.Telegram&&window.Telegram.WebApp?window.Telegram.WebApp:null;
+  DEMO=!(tg&&tg.initData)||/[?&]demo\b/.test(location.search);
+  if(tg){try{tg.ready();tg.expand();tg.setHeaderColor('#0d0f14');tg.setBackgroundColor('#0d0f14');if(tg.setBottomBarColor)tg.setBottomBarColor('#0d0f14')}catch(e){}}
+  $('#demo').hidden=!DEMO;
+  if(!DEMO&&!(tg.CloudStorage&&(!tg.isVersionAtLeast||tg.isVersionAtLeast('6.9')))){$('#app').innerHTML='<div class="card empty">Нужна более новая версия Telegram.<br>Обновите приложение и откройте снова.</div>';return}
+  Store.load().then(render).catch(function(e){$('#app').innerHTML='<div class="card empty">Не удалось загрузить данные.<br>'+esc(e.message||'')+'</div>'});
+}
+var s=document.createElement('script');s.src='https://telegram.org/js/telegram-web-app.js';s.onload=boot;s.onerror=boot;document.head.appendChild(s);
+setTimeout(boot,1500);
+})();
+</script>
+
+</html>
