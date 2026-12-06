@@ -117,6 +117,14 @@ h1,h2,h3,p{margin:0}
 .fld input[type=text],.fld input[type=number],.fld input[type=date],.fld input[type=tel],.fld textarea,.inp{width:100%;background:var(--surface2);border:1.5px solid transparent;border-radius:12px;padding:12px 14px;outline:none;font-weight:600;min-width:0}
 .fld input:focus,.fld textarea:focus,.inp:focus{border-color:var(--accent);background:var(--surface)}
 .fld textarea{resize:none;height:76px}
+.sel{width:100%;appearance:none;-webkit-appearance:none;background:var(--surface2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%238a91a6' stroke-width='2' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 14px center;border:1.5px solid transparent;border-radius:12px;padding:12px 40px 12px 14px;font-weight:600;outline:none;color:var(--fg);min-width:0}
+.sel:focus{border-color:var(--accent)}
+.choice{display:flex;align-items:center;gap:14px;width:100%;padding:18px}
+.choice .ev-ic{width:48px;height:48px;border-radius:15px}
+.choice b{display:block;font-size:18px;font-weight:800}
+.choice small{display:block;margin-top:2px;font-size:13px;color:var(--muted);font-weight:600}
+.sel option{background:var(--surface);color:var(--fg)}
+#modelfields:empty,#specfields:empty{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chip{padding:6px 11px;border-radius:999px;background:var(--surface2);font-size:12.5px;font-weight:700;color:var(--muted)}
 .chip:active{background:var(--accent);color:var(--accent-fg)}
@@ -225,11 +233,14 @@ function makeDemo(){
     }
     list.push(p);
   }
+  var nmd=['iPhone 16 Pro 256GB · SIM + eSIM','iPhone 15 128GB · eSIM + eSIM','iPhone 16 128GB · SIM + eSIM','AirPods Pro 2 (USB-C)','Samsung Galaxy S24 256GB · 2 SIM','Apple Watch Series 10 46mm GPS'];
+  for(var j=0;j<9;j++){var sd2=new Date(today);sd2.setDate(sd2.getDate()-Math.floor(r()*20));var st2=dtStr(sd2,9+Math.floor(r()*6),Math.floor(r()*60));
+    list.push({id:id++,kind:'new',model:pick(nmd),color:null,battery:null,cycles:null,screen:null,body:null,imei:null,buy_price:0,buy_date:st2,source:null,note:j%3===0?'Предоплата':'',extra_cost:0,status:'sold',sell_price:Math.round((1500+r()*4500)/500)*500,sell_date:st2})}
   return list;
 }
 var CHUNK=6;
 function cs(method,args){return new Promise(function(res,rej){var cb=function(err,val){if(err)rej(new Error(String(err)));else res(val)};try{var c=tg.CloudStorage;c[method].apply(c,args.concat([cb]))}catch(e){rej(e)}})}
-var FIELDS=['id','model','color','battery','cycles','screen','body','imei','buy_price','buy_date','source','note','extra_cost','status','sell_price','sell_date'];
+var FIELDS=['id','model','color','battery','cycles','screen','body','imei','buy_price','buy_date','source','note','extra_cost','status','sell_price','sell_date','kind'];
 var LIM={model:60,color:30,screen:120,body:120,imei:30,source:40,note:200};
 function pack(p){return FIELDS.map(function(k){return p[k]===undefined?null:p[k]})}
 function unpack(a){var o={};FIELDS.forEach(function(k,i){o[k]=a[i]});return o}
@@ -273,7 +284,7 @@ var Store={
     list.forEach(function(x){
       if(!x||typeof x.model!=='string'||typeof x.buy_price!=='number'||typeof x.buy_date!=='string')return;
       var p=clip({id:id++,model:x.model,color:x.color||null,battery:x.battery==null?null:Number(x.battery),cycles:x.cycles==null?null:Number(x.cycles),screen:x.screen||null,body:x.body||null,imei:x.imei||null,
-        buy_price:x.buy_price,buy_date:x.buy_date.length===10?x.buy_date+' 12:00:00':x.buy_date,source:x.source||null,note:x.note||null,extra_cost:Number(x.extra_cost)||0,
+        buy_price:x.buy_price,buy_date:x.buy_date.length===10?x.buy_date+' 12:00:00':x.buy_date,source:null,kind:x.kind==='new'?'new':null,note:x.note||null,extra_cost:Number(x.extra_cost)||0,
         status:x.status==='sold'&&typeof x.sell_price==='number'&&x.sell_date?'sold':'stock',sell_price:x.sell_price==null?null:x.sell_price,sell_date:x.sell_date?(x.sell_date.length===10?x.sell_date+' 12:00:00':x.sell_date):null});
       phones.push(p);chunks[Math.floor(p.id/CHUNK)]=1;added++;
     });
@@ -290,7 +301,7 @@ function daysOnStock(p){return Math.max(0,Math.floor((Date.now()-parseDT(p.buy_d
 
 /* ---------- состояние ---------- */
 var now0=new Date();
-var S={tab:'home',range:'7',barSel:-1,calY:now0.getFullYear(),calM:now0.getMonth(),selDay:ymd(now0),q:'',sheetId:null,mode:null};
+var S={tab:'home',addMode:null,range:'7',barSel:-1,calY:now0.getFullYear(),calM:now0.getMonth(),selDay:ymd(now0),q:'',sheetId:null,mode:null};
 
 /* ---------- иконки ---------- */
 var IC={
@@ -341,13 +352,13 @@ function chartHtml(){
 
 /* ---------- события ---------- */
 function eventsAll(){
-  var ev=[];phones.forEach(function(p){ev.push({t:p.buy_date,type:'buy',p:p});if(p.status==='sold')ev.push({t:p.sell_date,type:'sell',p:p})});
+  var ev=[];phones.forEach(function(p){if(p.kind!=='new')ev.push({t:p.buy_date,type:'buy',p:p});if(p.status==='sold')ev.push({t:p.sell_date,type:'sell',p:p})});
   ev.sort(function(a,b){return a.t<b.t?1:-1});return ev;
 }
 function evItem(e){
   var p=e.p,buy=e.type==='buy',time=e.t.slice(11,16);
-  var sub=buy?[p.color,p.battery!=null?'АКБ '+p.battery+'%':'',p.source].filter(Boolean).join(' · '):[p.color,'куплен за '+money(p.buy_price)].filter(Boolean).join(' · ');
-  var amt=buy?'<b>'+money(p.buy_price)+'</b><small>покупка</small>':'<b class="'+(profitOf(p)>=0?'pos':'neg')+'">'+signed(profitOf(p))+'</b><small>продан за '+money(p.sell_price)+'</small>';
+  var sub=buy?[p.color,p.battery!=null?'АКБ '+p.battery+'%':''].filter(Boolean).join(' · '):(p.kind==='new'?'новое устройство':[p.color,'куплен за '+money(p.buy_price)].filter(Boolean).join(' · '));
+  var amt=buy?'<b>'+money(p.buy_price)+'</b><small>покупка</small>':'<b class="'+(profitOf(p)>=0?'pos':'neg')+'">'+signed(profitOf(p))+'</b><small>'+(p.kind==='new'?'новое':'продан за '+money(p.sell_price))+'</small>';
   return '<button class="ev" data-act="open" data-id="'+p.id+'"><span class="ev-ic '+(buy?'buy':'sell')+'">'+(buy?IC.down:IC.up)+'</span>'+
     '<span class="ev-main"><b>'+esc(p.model)+'</b><small>'+(buy?'Куплен':'Продан')+' · '+time+(sub?' · '+esc(sub):'')+'</small></span><span class="ev-amt">'+amt+'</span></button>';
 }
@@ -360,7 +371,7 @@ function viewHome(){
   var pmS=ymd(pm),pmE=ymd(new Date(t.getFullYear(),t.getMonth(),0));
   var dS=sumProfit(today,today),wS=sumProfit(ymd(wk),today),mS=sumProfit(ms,today),pS=sumProfit(pmS,pmE);
   var st=stockList(),frozen=st.reduce(function(a,p){return a+p.buy_price+p.extra_cost},0);
-  var all=sold(),avgDays=all.length?all.reduce(function(a,p){return a+(parseDT(p.sell_date)-parseDT(p.buy_date))/86400000},0)/all.length:0;
+  var all=sold().filter(function(p){return p.kind!=='new'}),avgDays=all.length?all.reduce(function(a,p){return a+(parseDT(p.sell_date)-parseDT(p.buy_date))/86400000},0)/all.length:0;
   var margin=all.length?(all.reduce(function(a,p){return a+profitOf(p)},0)/all.reduce(function(a,p){return a+p.buy_price+p.extra_cost},0)*100):0;
   var recent=eventsAll().slice(0,6).map(evItem).join('');
   return '<div class="top"><h1>Мои телефоны</h1><span>'+t.getDate()+' '+MONTHS_GEN[t.getMonth()]+'</span></div><div class="stack">'+
@@ -381,7 +392,7 @@ function plural(n,a,b,c){n=Math.abs(n)%100;var m=n%10;if(n>10&&n<20)return c;if(
 function viewCal(){
   var y=S.calY,m=S.calM,first=new Date(y,m,1),lead=(first.getDay()+6)%7,dim=new Date(y,m+1,0).getDate(),todayK=ymd(new Date());
   var map={};
-  phones.forEach(function(p){var b=dayOf(p.buy_date);(map[b]=map[b]||{buy:0,prof:0,sold:0}).buy++;
+  phones.forEach(function(p){var b=dayOf(p.buy_date);if(p.kind!=='new')(map[b]=map[b]||{buy:0,prof:0,sold:0}).buy++;
     if(p.status==='sold'){var s=dayOf(p.sell_date);(map[s]=map[s]||{buy:0,prof:0,sold:0}).sold++;map[s].prof+=profitOf(p)}});
   var cells='';for(var i=0;i<lead;i++)cells+='<div class="day out"></div>';
   for(var d=1;d<=dim;d++){
@@ -392,9 +403,9 @@ function viewCal(){
       '<span class="dots">'+(info.buy?'<i></i>':'')+'</span></button>';
   }
   var mStart=y+'-'+pad(m+1)+'-01',mEnd=y+'-'+pad(m+1)+'-'+pad(dim),ms=sumProfit(mStart,mEnd);
-  var boughtM=phones.filter(function(p){var b=dayOf(p.buy_date);return b>=mStart&&b<=mEnd});
+  var boughtM=phones.filter(function(p){var b=dayOf(p.buy_date);return p.kind!=='new'&&b>=mStart&&b<=mEnd});
   var sd=parseYmd(S.selDay);
-  var bought=phones.filter(function(p){return dayOf(p.buy_date)===S.selDay}),soldD=sold().filter(function(p){return dayOf(p.sell_date)===S.selDay});
+  var bought=phones.filter(function(p){return p.kind!=='new'&&dayOf(p.buy_date)===S.selDay}),soldD=sold().filter(function(p){return dayOf(p.sell_date)===S.selDay});
   var spent=bought.reduce(function(a,p){return a+p.buy_price},0),rev=soldD.reduce(function(a,p){return a+p.sell_price},0),prof=soldD.reduce(function(a,p){return a+profitOf(p)},0);
   var ev=eventsAll().filter(function(e){return dayOf(e.t)===S.selDay}).reverse();
   return '<div class="top"><h1>Календарь</h1><span>'+(ms.n)+' '+plural(ms.n,'продажа','продажи','продаж')+' · '+boughtM.length+' '+plural(boughtM.length,'покупка','покупки','покупок')+'</span></div><div class="stack">'+
@@ -403,13 +414,13 @@ function viewCal(){
       '<div class="wd">'+['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].map(function(w){return '<span>'+w+'</span>'}).join('')+'</div><div class="grid">'+cells+'</div>'+
       '<div class="legend"><span><i style="background:var(--accent)"></i>куплен телефон</span><span><i style="background:var(--pos)"></i>прибыль с продаж</span></div></div>'+
     '<div class="card"><div class="daytitle">'+sd.getDate()+' '+MONTHS_GEN[sd.getMonth()]+'<small>'+WD_FULL[sd.getDay()]+(S.selDay===todayK?' · сегодня':'')+'</small></div>'+
-      '<div class="kpis" style="margin:14px 0 10px"><div class="kpi"><small>Куплено</small><b>'+bought.length+' · '+short(spent).replace('+','')+'</b></div><div class="kpi"><small>Продано</small><b>'+soldD.length+' · '+short(rev).replace('+','')+'</b></div><div class="kpi"><small>Прибыль</small><b class="'+(prof>0?'pos':prof<0?'neg':'')+'">'+(soldD.length?short(prof):'0')+'</b></div></div>'+
+      '<div class="kpis" style="margin:14px 0 10px"><div class="kpi"><small>Куплено</small><b>'+bought.length+' · '+short(spent).replace('+','')+'</b></div><div class="kpi"><small>Продано</small><b>'+soldD.length+' шт.</b></div><div class="kpi"><small>Прибыль</small><b class="'+(prof>0?'pos':prof<0?'neg':'')+'">'+(soldD.length?short(prof):'0')+'</b></div></div>'+
       '<div class="list">'+(ev.length?ev.map(evItem).join(''):'<div class="empty">В этот день покупок и продаж не было</div>')+'</div></div></div>';
 }
 
 function stockItems(){
   var q=S.q.trim().toLowerCase();
-  var l=stockList().filter(function(p){return !q||(p.model+' '+(p.color||'')+' '+(p.imei||'')+' '+(p.source||'')).toLowerCase().indexOf(q)>=0}).sort(function(a,b){return a.buy_date<b.buy_date?-1:1});
+  var l=stockList().filter(function(p){return !q||(p.model+' '+(p.color||'')+' '+(p.imei||'')).toLowerCase().indexOf(q)>=0}).sort(function(a,b){return a.buy_date<b.buy_date?-1:1});
   if(!l.length)return '<div class="empty">'+(q?'Ничего не найдено':'Склад пуст')+'</div>';
   return l.map(function(p){var d=daysOnStock(p),bc=d>30?'hot':d>14?'warn':'';
     return '<button class="ev" data-act="open" data-id="'+p.id+'"><span class="ev-ic buy">'+IC.down+'</span><span class="ev-main"><b>'+esc(p.model)+'</b><small>'+esc([p.color,p.battery!=null?'АКБ '+p.battery+'%':''].filter(Boolean).join(' · '))+'</small></span>'+
@@ -422,26 +433,204 @@ function viewStock(){
     '<div class="card"><div class="list" id="stocklist">'+stockItems()+'</div></div></div>';
 }
 
-var SCREENS=['Идеал','Микроцарапины','Царапины','Скол или трещина'],BODIES=['Идеал','Потёртости','Царапины на крышке','Вмятины'],SOURCES=['Авито','Юла','Знакомый','Магазин'];
-function chips(target,arr){return '<div class="chips">'+arr.map(function(v){return '<button type="button" class="chip" data-act="chip" data-t="'+target+'" data-v="'+esc(v)+'">'+esc(v)+'</button>'}).join('')+'</div>'}
+/* ---------- каталог устройств ---------- */
+function M(n,st,ram,sz){return {n:n,st:st?st.split(','):[],ram:ram?ram.split(','):null,sz:sz?sz.split(','):[]}}
+function plain(a){return a.map(function(v){return [v,v]})}
+var GEN_RAM=['8GB','16GB','24GB','32GB'];
+var S4='128GB,256GB,512GB,1TB';
+var SIMS=['SIM + eSIM','eSIM + eSIM','2 SIM'];
+var COLORS_DEF=['Чёрный','Белый','Серебристый','Синий','Красный','Зелёный'];
+var BRANDS={
+  apple:{label:'Apple',cats:{
+    iphone:{label:'iPhone',type:'phone',prefix:'',
+      colors:['Чёрный','Белый','Синий','Красный','Зелёный','Розовый','Фиолетовый','Жёлтый','Графитовый','Серебристый','Золотой','Натуральный титан','Чёрный титан','Белый титан','Пустынный титан','Синий титан','Оранжевый'],
+      models:[
+        M('iPhone 17 Pro Max','256GB,512GB,1TB,2TB'),M('iPhone 17 Pro','256GB,512GB,1TB'),M('iPhone Air','256GB,512GB,1TB'),M('iPhone 17','256GB,512GB'),
+        M('iPhone 16e','128GB,256GB,512GB'),M('iPhone 16 Pro Max','256GB,512GB,1TB'),M('iPhone 16 Pro',S4),M('iPhone 16 Plus','128GB,256GB,512GB'),M('iPhone 16','128GB,256GB,512GB'),
+        M('iPhone 15 Pro Max','256GB,512GB,1TB'),M('iPhone 15 Pro',S4),M('iPhone 15 Plus','128GB,256GB,512GB'),M('iPhone 15','128GB,256GB,512GB'),
+        M('iPhone 14 Pro Max',S4),M('iPhone 14 Pro',S4),M('iPhone 14 Plus','128GB,256GB,512GB'),M('iPhone 14','128GB,256GB,512GB'),
+        M('iPhone 13 Pro Max',S4),M('iPhone 13 Pro',S4),M('iPhone 13','128GB,256GB,512GB'),M('iPhone 13 mini','128GB,256GB,512GB'),
+        M('iPhone 12 Pro Max','128GB,256GB,512GB'),M('iPhone 12 Pro','128GB,256GB,512GB'),M('iPhone 12','64GB,128GB,256GB'),M('iPhone 12 mini','64GB,128GB,256GB'),
+        M('iPhone SE 2022','64GB,128GB,256GB'),M('iPhone SE 2020','64GB,128GB,256GB'),
+        M('iPhone 11 Pro Max','64GB,256GB,512GB'),M('iPhone 11 Pro','64GB,256GB,512GB'),M('iPhone 11','64GB,128GB,256GB'),
+        M('iPhone XS Max','64GB,256GB,512GB'),M('iPhone XS','64GB,256GB,512GB'),M('iPhone XR','64GB,128GB,256GB'),M('iPhone X','64GB,256GB'),
+        M('iPhone 8 Plus','64GB,128GB,256GB'),M('iPhone 8','64GB,128GB,256GB'),M('iPhone 7 Plus','32GB,128GB,256GB'),M('iPhone 7','32GB,128GB,256GB')]},
+    ipad:{label:'iPad',type:'tablet',prefix:'',
+      colors:['Серый космос','Серебристый','Звёздный свет','Синий','Розовый','Фиолетовый','Жёлтый'],
+      models:[
+        M('iPad Pro 13" M4','256GB,512GB,1TB,2TB'),M('iPad Pro 11" M4','256GB,512GB,1TB,2TB'),
+        M('iPad Pro 12.9" M2','128GB,256GB,512GB,1TB,2TB'),M('iPad Pro 11" M2','128GB,256GB,512GB,1TB,2TB'),
+        M('iPad Pro 12.9" M1','128GB,256GB,512GB,1TB,2TB'),M('iPad Pro 11" M1','128GB,256GB,512GB,1TB,2TB'),
+        M('iPad Air 13" M3','128GB,256GB,512GB,1TB'),M('iPad Air 11" M3','128GB,256GB,512GB,1TB'),
+        M('iPad Air 13" M2','128GB,256GB,512GB,1TB'),M('iPad Air 11" M2','128GB,256GB,512GB,1TB'),M('iPad Air 5 (M1)','64GB,256GB'),M('iPad Air 4','64GB,256GB'),
+        M('iPad mini 7 (A17 Pro)','128GB,256GB,512GB'),M('iPad mini 6','64GB,256GB'),M('iPad mini 5','64GB,256GB'),
+        M('iPad 11 (A16)','128GB,256GB,512GB'),M('iPad 10 (2022)','64GB,256GB'),M('iPad 9 (2021)','64GB,256GB'),M('iPad 8 (2020)','32GB,128GB')]},
+    mac:{label:'MacBook',type:'mac',prefix:'',
+      colors:['Серый космос','Серебристый','Звёздный свет','Тёмная ночь','Космический чёрный','Небесно-голубой'],
+      models:[
+        M('MacBook Air 15" M4','256GB,512GB,1TB,2TB','16GB,24GB,32GB'),M('MacBook Air 13" M4','256GB,512GB,1TB,2TB','16GB,24GB,32GB'),
+        M('MacBook Air 15" M3','256GB,512GB,1TB,2TB','8GB,16GB,24GB'),M('MacBook Air 13" M3','256GB,512GB,1TB,2TB','8GB,16GB,24GB'),
+        M('MacBook Air 15" M2','256GB,512GB,1TB,2TB','8GB,16GB,24GB'),M('MacBook Air 13" M2','256GB,512GB,1TB,2TB','8GB,16GB,24GB'),
+        M('MacBook Air 13" M1','256GB,512GB,1TB,2TB','8GB,16GB'),M('MacBook Air 13" Intel','128GB,256GB,512GB,1TB','8GB,16GB'),
+        M('MacBook Pro 16" M4 Max','1TB,2TB,4TB,8TB','36GB,48GB,64GB,128GB'),M('MacBook Pro 16" M4 Pro','512GB,1TB,2TB,4TB','24GB,48GB'),
+        M('MacBook Pro 14" M4 Max','1TB,2TB,4TB,8TB','36GB,48GB,64GB,128GB'),M('MacBook Pro 14" M4 Pro','512GB,1TB,2TB,4TB','24GB,48GB'),M('MacBook Pro 14" M4','512GB,1TB,2TB','16GB,24GB,32GB'),
+        M('MacBook Pro 16" M3 Max','1TB,2TB,4TB,8TB','36GB,48GB,64GB,96GB,128GB'),M('MacBook Pro 16" M3 Pro','512GB,1TB,2TB,4TB','18GB,36GB'),
+        M('MacBook Pro 14" M3 Max','1TB,2TB,4TB,8TB','36GB,48GB,64GB,96GB,128GB'),M('MacBook Pro 14" M3 Pro','512GB,1TB,2TB,4TB','18GB,36GB'),M('MacBook Pro 14" M3','512GB,1TB,2TB','8GB,16GB,24GB'),
+        M('MacBook Pro 16" M2 Max','512GB,1TB,2TB,4TB,8TB','32GB,64GB,96GB'),M('MacBook Pro 16" M2 Pro','512GB,1TB,2TB,4TB','16GB,32GB'),
+        M('MacBook Pro 14" M2 Max','512GB,1TB,2TB,4TB,8TB','32GB,64GB,96GB'),M('MacBook Pro 14" M2 Pro','512GB,1TB,2TB,4TB','16GB,32GB'),M('MacBook Pro 13" M2','256GB,512GB,1TB,2TB','8GB,16GB,24GB'),
+        M('MacBook Pro 16" M1 Max','512GB,1TB,2TB,4TB,8TB','32GB,64GB'),M('MacBook Pro 16" M1 Pro','512GB,1TB,2TB,4TB,8TB','16GB,32GB'),
+        M('MacBook Pro 14" M1 Max','512GB,1TB,2TB,4TB,8TB','32GB,64GB'),M('MacBook Pro 14" M1 Pro','512GB,1TB,2TB,4TB,8TB','16GB,32GB'),M('MacBook Pro 13" M1','256GB,512GB,1TB,2TB','8GB,16GB'),
+        M('MacBook Pro 16" Intel','512GB,1TB,2TB,4TB,8TB','16GB,32GB,64GB'),M('MacBook Pro 13" Intel','256GB,512GB,1TB,2TB','8GB,16GB,32GB')]},
+    watch:{label:'Apple Watch',type:'watch',prefix:'',
+      colors:['Чёрный','Серебристый','Золотой','Розовый','Тёмная ночь','Звёздный свет','Натуральный титан','Чёрный титан','Синий','Красный'],
+      models:[
+        M('Apple Watch Ultra 3',null,null,'49mm'),M('Apple Watch Series 11',null,null,'42mm,46mm'),M('Apple Watch SE 3',null,null,'40mm,44mm'),
+        M('Apple Watch Series 10',null,null,'42mm,46mm'),M('Apple Watch Ultra 2',null,null,'49mm'),
+        M('Apple Watch Series 9',null,null,'41mm,45mm'),M('Apple Watch SE 2',null,null,'40mm,44mm'),
+        M('Apple Watch Series 8',null,null,'41mm,45mm'),M('Apple Watch Ultra',null,null,'49mm'),
+        M('Apple Watch Series 7',null,null,'41mm,45mm'),M('Apple Watch Series 6',null,null,'40mm,44mm')]},
+    buds:{label:'AirPods',type:'buds',prefix:'',
+      colors:['Белый','Чёрный','Серый космос','Серебристый','Синий'],
+      models:[M('AirPods Pro 3'),M('AirPods Pro 2 (USB-C)'),M('AirPods Pro 2 (Lightning)'),M('AirPods 4 (ANC)'),M('AirPods 4'),M('AirPods 3'),M('AirPods 2'),M('AirPods Max (USB-C)'),M('AirPods Max')]}
+  }},
+  samsung:{label:'Samsung',cats:{
+    phone:{label:'Смартфон',type:'phone',prefix:'Samsung Galaxy ',
+      colors:['Чёрный','Белый','Серый','Фиолетовый','Зелёный','Кремовый','Голубой','Титановый серый','Титановый чёрный','Титановый фиолетовый','Титановый жёлтый'],
+      models:[
+        M('S25 Ultra','256GB,512GB,1TB'),M('S25+','256GB,512GB'),M('S25','128GB,256GB,512GB'),M('S25 Edge','256GB,512GB'),
+        M('S24 Ultra','256GB,512GB,1TB'),M('S24+','256GB,512GB'),M('S24','128GB,256GB,512GB'),
+        M('S23 Ultra','256GB,512GB,1TB'),M('S23+','256GB,512GB'),M('S23','128GB,256GB,512GB'),
+        M('S22 Ultra','128GB,256GB,512GB,1TB'),M('S22+','128GB,256GB'),M('S22','128GB,256GB'),
+        M('S21 Ultra','128GB,256GB,512GB'),M('S21+','128GB,256GB'),M('S21','128GB,256GB'),
+        M('S20 Ultra','128GB,256GB,512GB'),M('S20+','128GB,512GB'),M('S20','128GB'),
+        M('Z Fold6','256GB,512GB,1TB'),M('Z Flip6','256GB,512GB'),M('Z Fold5','256GB,512GB,1TB'),M('Z Flip5','256GB,512GB'),
+        M('Z Fold4','256GB,512GB,1TB'),M('Z Flip4','128GB,256GB,512GB'),M('Z Fold3','256GB,512GB'),M('Z Flip3','128GB,256GB'),
+        M('A56','128GB,256GB'),M('A55','128GB,256GB'),M('A54','128GB,256GB'),M('A36','128GB,256GB'),M('A35','128GB,256GB'),M('A34','128GB,256GB'),M('A25','128GB,256GB'),M('A16','128GB,256GB'),
+        M('Note 20 Ultra','256GB,512GB'),M('Note 10+','256GB,512GB')]},
+    tablet:{label:'Планшет',type:'tablet',prefix:'Samsung Galaxy ',
+      colors:['Серый','Серебристый','Бежевый','Графитовый','Синий'],
+      models:[
+        M('Tab S10 Ultra','256GB,512GB,1TB'),M('Tab S10+','256GB,512GB'),M('Tab S10 FE','128GB,256GB'),
+        M('Tab S9 Ultra','256GB,512GB,1TB'),M('Tab S9+','256GB,512GB'),M('Tab S9','128GB,256GB'),M('Tab S9 FE+','128GB,256GB'),M('Tab S9 FE','128GB,256GB'),
+        M('Tab S8 Ultra','128GB,256GB,512GB'),M('Tab S8+','128GB,256GB,512GB'),M('Tab S8','128GB,256GB,512GB'),M('Tab A9+','64GB,128GB')]}
+  }},
+  android:{label:'Android',manual:true}
+};
+function newD(){return {brand:'apple',cat:'iphone',mi:'',st:'',ram:'',net:'',size:'',sim:'',color:'',mx:'',colorx:''}}
+var D=newD();
+function curCat(){var B=BRANDS[D.brand];return B&&B.cats?B.cats[D.cat]||null:null}
+function stamp(date){var n=new Date();return date+' '+(date===ymd(n)?pad(n.getHours())+':'+pad(n.getMinutes())+':00':'12:00:00')}
+function val(id){var e=document.getElementById(id);return e?e.value.trim():''}
+
+function dsel(key,label,pairs,cur){
+  return '<div class="fld"><label for="d-'+key+'">'+label+'</label><select id="d-'+key+'" class="sel" data-d="'+key+'"><option value="">Выберите…</option>'+
+    pairs.map(function(o){return '<option value="'+esc(o[0])+'"'+(cur!==''&&String(o[0])===String(cur)?' selected':'')+'>'+esc(o[1])+'</option>'}).join('')+'</select></div>';
+}
+function one(key,arr){if(arr.length===1&&!D[key])D[key]=arr[0]}
+function specHtml(C,m){
+  var t=C.type,h='';
+  if(t==='phone'){one('st',m.st);h+=dsel('st','Память',plain(m.st),D.st)}
+  else if(t==='tablet'){one('st',m.st);h+=dsel('st','Память',plain(m.st),D.st)+dsel('net','Связь',plain(['Wi-Fi','Wi-Fi + Cellular']),D.net)}
+  else if(t==='mac'){h+=dsel('ram','Оперативная память',plain(m.ram||GEN_RAM),D.ram)+dsel('st','Память SSD',plain(m.st),D.st)}
+  else if(t==='watch'){one('size',m.sz);h+=dsel('size','Размер корпуса',plain(m.sz),D.size)+dsel('net','Связь',plain(['GPS','GPS + Cellular']),D.net)}
+  return h;
+}
+function colorFields(C){
+  var h=dsel('color','Цвет',plain((C&&C.colors)||COLORS_DEF).concat([['__x','Другой цвет (вписать)']]),D.color);
+  if(D.color==='__x')h+='<div class="fld"><input id="f-colorx" type="text" placeholder="Какой цвет?" aria-label="Цвет" autocomplete="off" value="'+esc(D.colorx)+'"></div>';
+  return h;
+}
+function mxField(label,ph){return '<div class="fld"><label for="f-mx">'+label+'</label><input id="f-mx" type="text" placeholder="'+ph+'" autocomplete="off" value="'+esc(D.mx)+'"></div>'}
+function deviceHtml(mode){
+  var B=BRANDS[D.brand],h=dsel('brand','Бренд',Object.keys(BRANDS).map(function(k){return [k,BRANDS[k].label]}),D.brand);
+  if(!B)return h;
+  if(B.manual){
+    h+=mxField('Название устройства','Например: Google Pixel 9 Pro 256GB');
+    if(mode==='buy')h+=colorFields(null);
+    return h;
+  }
+  h+=dsel('cat','Устройство',Object.keys(B.cats).map(function(k){return [k,B.cats[k].label]}),D.cat);
+  var C=B.cats[D.cat];if(!C)return h;
+  h+=dsel('mi','Модель',C.models.map(function(m,i){return [String(i),m.n]}).concat([['x','Другая модель (вписать вручную)']]),D.mi);
+  if(D.mi==='')return h;
+  if(D.mi==='x')h+=mxField('Название и память','Например: iPhone 6s 32GB');
+  else h+=specHtml(C,C.models[Number(D.mi)]);
+  if(mode==='buy')h+=colorFields(C);
+  if(C.type==='phone')h+=dsel('sim','SIM-карты',plain(SIMS),D.sim);
+  return h;
+}
+function renderDevice(){
+  var b=document.getElementById('devblock');if(!b)return;
+  b.innerHTML=deviceHtml(S.addMode);
+  var C=curCat(),cond=document.getElementById('cond');
+  if(cond)cond.hidden=!!(C&&C.type==='buds');
+}
+function currentName(){
+  var B=BRANDS[D.brand];if(!B)return {err:'Выберите бренд'};
+  if(B.manual){var n=val('f-mx');return n?{name:n}:{err:'Впишите название устройства'}}
+  var C=B.cats[D.cat];if(!C)return {err:'Выберите тип устройства'};
+  if(D.mi==='')return {err:'Выберите модель'};
+  var name;
+  if(D.mi==='x'){name=val('f-mx');if(!name)return {err:'Впишите название устройства'}}
+  else{
+    var m=C.models[Number(D.mi)],t=C.type;name=(C.prefix||'')+m.n;
+    if(t==='phone'||t==='tablet'){if(!D.st)return {err:'Выберите память'};name+=' '+D.st}
+    if(t==='tablet'){if(!D.net)return {err:'Выберите тип связи'};name+=' '+D.net}
+    if(t==='mac'){if(!D.ram)return {err:'Выберите оперативную память'};if(!D.st)return {err:'Выберите память SSD'};name+=' '+D.ram+'/'+D.st}
+    if(t==='watch'){if(!D.size)return {err:'Выберите размер корпуса'};if(!D.net)return {err:'Выберите тип связи'};name+=' '+D.size+' '+D.net}
+  }
+  if(C.type==='phone'){if(!D.sim)return {err:'Выберите SIM-карты'};name+=' · '+D.sim}
+  return {name:name};
+}
+function currentColor(){
+  if(!D.color)return {err:'Выберите цвет'};
+  if(D.color==='__x'){var c=val('f-colorx');return c?{color:c}:{err:'Впишите цвет'}}
+  return {color:D.color};
+}
+
+/* ---------- экран «+» ---------- */
+var SCREENS=['Идеал','Микроцарапины','Царапины','Сколы и трещины'],BODIES=['Идеал','Потёртости','Царапины на крышке','Вмятины'];
+function fld(id,label,arr){return '<div class="fld"><label for="'+id+'">'+label+'</label><select id="'+id+'" class="sel"><option value="">Выберите…</option>'+arr.map(function(v){return '<option value="'+esc(v)+'">'+esc(v)+'</option>'}).join('')+'</select></div>'}
 function viewAdd(){
-  return '<div class="top"><h1>Новый телефон</h1><span>покупка</span></div><div class="card"><div class="form">'+
-    '<div class="fld"><label for="f-model">Модель и память</label><input id="f-model" type="text" placeholder="iPhone 13 128GB" autocomplete="off"></div>'+
-    '<div class="row2"><div class="fld"><label for="f-color">Цвет</label><input id="f-color" type="text" placeholder="Чёрный"></div>'+
-    '<div class="fld"><label for="f-cycles">Циклы зарядки</label><input id="f-cycles" type="number" inputmode="numeric" placeholder="312"></div></div>'+
-    '<div class="fld"><label for="f-battery">Состояние АКБ</label><div class="slider"><input id="f-battery" type="range" min="50" max="100" value="85"><b id="battv">85%</b></div></div>'+
-    '<div class="fld"><label for="f-screen">Экран</label><input id="f-screen" type="text" placeholder="Опишите царапины">'+chips('f-screen',SCREENS)+'</div>'+
-    '<div class="fld"><label for="f-body">Корпус</label><input id="f-body" type="text" placeholder="Опишите состояние корпуса">'+chips('f-body',BODIES)+'</div>'+
-    '<div class="fld"><label for="f-imei">IMEI или серийный номер</label><input id="f-imei" type="text" inputmode="numeric" placeholder="необязательно"></div>'+
-    '<div class="row2"><div class="fld"><label for="f-price">Купил за, ₽</label><input id="f-price" type="text" inputmode="decimal" placeholder="30000 или 30к"></div>'+
-    '<div class="fld"><label for="f-date">Дата покупки</label><input id="f-date" type="date" value="'+ymd(new Date())+'"></div></div>'+
-    '<div class="fld"><label for="f-source">Где купил</label><input id="f-source" type="text" placeholder="Авито, магазин, человек">'+chips('f-source',SOURCES)+'</div>'+
-    '<div class="fld"><label for="f-note">Заметка</label><textarea id="f-note" placeholder="Комплект, чек, гарантия, дефекты"></textarea></div>'+
-    '<button class="btn" data-act="submit">Сохранить телефон</button></div></div>';
+  if(!S.addMode){
+    return '<div class="top"><h1>Новая запись</h1><span>что записать?</span></div><div class="stack">'+
+      '<button class="card choice" data-act="addmode" data-m="buy"><span class="ev-ic buy">'+IC.down+'</span><span><b>Покупка</b><small>Б/У устройство: состояние и цена покупки</small></span></button>'+
+      '<button class="card choice" data-act="addmode" data-m="sell"><span class="ev-ic sell">'+IC.up+'</span><span><b>Продажа</b><small>Новое устройство: сколько заработали</small></span></button></div>';
+  }
+  var buy=S.addMode==='buy',C=curCat(),buds=C&&C.type==='buds';
+  var h='<div class="top"><h1>'+(buy?'Покупка':'Продажа')+'</h1><button class="today-btn" data-act="addback">Назад</button></div>'+
+    '<div class="card"><div class="form"><div id="devblock" class="form">'+deviceHtml(S.addMode)+'</div>';
+  if(buy){
+    h+='<div id="cond" class="form"'+(buds?' hidden':'')+'>'+
+      '<div class="fld"><label for="f-battery">Состояние АКБ</label><div class="slider"><input id="f-battery" type="range" min="50" max="100" value="85"><b id="battv">85%</b></div></div>'+
+      '<div class="fld"><label for="f-cycles">Циклы зарядки</label><input id="f-cycles" type="number" inputmode="numeric" placeholder="312"></div>'+
+      fld('f-screen','Экран',SCREENS)+'</div>'+
+      fld('f-body','Корпус',BODIES)+
+      '<div class="fld"><label for="f-imei">IMEI или серийный номер</label><input id="f-imei" type="text" inputmode="numeric" placeholder="необязательно" autocomplete="off"></div>'+
+      '<div class="row2"><div class="fld"><label for="f-price">Купил за, ₽</label><input id="f-price" type="text" inputmode="decimal" placeholder="30000 или 30к" autocomplete="off"></div>'+
+      '<div class="fld"><label for="f-date">Дата покупки</label><input id="f-date" type="date" value="'+ymd(new Date())+'"></div></div>'+
+      '<div class="fld"><label for="f-note">Заметка</label><textarea id="f-note" placeholder="Комплект, чек, гарантия, дефекты"></textarea></div>'+
+      '<button class="btn" data-act="submit">Сохранить покупку</button>';
+  }else{
+    h+='<div class="row2"><div class="fld"><label for="n-profit">Заработал, ₽</label><input id="n-profit" type="text" inputmode="decimal" placeholder="3000 или 3к" autocomplete="off"></div>'+
+      '<div class="fld"><label for="n-date">Дата продажи</label><input id="n-date" type="date" value="'+ymd(new Date())+'"></div></div>'+
+      '<div class="fld"><label for="n-note">Заметка</label><textarea id="n-note" placeholder="Необязательно"></textarea></div>'+
+      '<button class="btn pos" data-act="submitsell">Записать продажу</button>';
+  }
+  return h+'</div></div>';
 }
 
 /* ---------- шторка ---------- */
+function newSheetHtml(p){
+  var d=p.sell_date;
+  var head='<div class="grab"></div><div class="sh-title">'+esc(p.model)+'</div><div class="sh-sub">Новое устройство · продано '+d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4)+'</div>';
+  var box='<div class="price-box" style="grid-template-columns:1fr"><div class="kpi"><small>Прибыль</small><b class="pos">'+signed(profitOf(p))+'</b></div></div>';
+  var kv=p.note?'<div class="kv"><div><span>Заметка</span><b>'+esc(p.note)+'</b></div></div>':'';
+  var act=S.mode==='del'?'<p class="muted" style="font-weight:600;margin-bottom:12px">Запись удалится навсегда. Продолжить?</p><div class="btns"><button class="btn ghost" data-act="cancelmode">Отмена</button><button class="btn danger" data-act="dodel">Да, удалить</button></div>':'<button class="btn danger" data-act="delmode">Удалить</button>';
+  return head+box+kv+act;
+}
 function sheetHtml(p){
+  if(p.kind==='new')return newSheetHtml(p);
   var sold_=p.status==='sold',pr=sold_?profitOf(p):null,bc=p.battery>=85?'var(--pos)':p.battery>=75?'var(--warn)':'var(--neg)';
   var head='<div class="grab"></div><div class="sh-title">'+esc(p.model)+'</div><div class="sh-sub">'+esc([p.color,sold_?'продан '+p.sell_date.slice(8,10)+'.'+p.sell_date.slice(5,7):'на складе '+daysOnStock(p)+' '+plural(daysOnStock(p),'день','дня','дней')].filter(Boolean).join(' · '))+'</div>';
   var box='<div class="price-box"><div class="kpi"><small>Куплен</small><b>'+money(p.buy_price)+'</b></div><div class="kpi"><small>Расходы</small><b>'+money(p.extra_cost)+'</b></div>'+
@@ -451,7 +640,7 @@ function sheetHtml(p){
     '<div><span>Циклы зарядки</span><b>'+(p.cycles!=null?p.cycles:'—')+'</b></div>'+
     '<div><span>Экран</span><b>'+esc(p.screen||'—')+'</b></div><div><span>Корпус</span><b>'+esc(p.body||'—')+'</b></div>'+
     (p.imei?'<div><span>IMEI</span><b>'+esc(p.imei)+'</b></div>':'')+
-    '<div><span>Куплен</span><b>'+p.buy_date.slice(8,10)+'.'+p.buy_date.slice(5,7)+'.'+p.buy_date.slice(0,4)+(p.source?' · '+esc(p.source):'')+'</b></div>'+
+    '<div><span>Куплен</span><b>'+p.buy_date.slice(8,10)+'.'+p.buy_date.slice(5,7)+'.'+p.buy_date.slice(0,4)+'</b></div>'+
     (sold_?'<div><span>Продан за</span><b>'+money(p.sell_price)+' · '+p.sell_date.slice(8,10)+'.'+p.sell_date.slice(5,7)+'.'+p.sell_date.slice(0,4)+'</b></div>':'')+
     (p.note?'<div><span>Заметка</span><b>'+esc(p.note)+'</b></div>':'')+'</div>';
   var act;
@@ -494,7 +683,10 @@ document.addEventListener('click',function(e){
   var el=e.target.closest('[data-act]');if(!el)return;
   var a=el.dataset.act,id=el.dataset.id?Number(el.dataset.id):null;
   switch(a){
-    case 'tab':haptic();S.tab=el.dataset.tab;S.barSel=-1;render();window.scrollTo(0,0);break;
+    case 'tab':haptic();S.tab=el.dataset.tab;S.barSel=-1;if(S.tab==='add'){S.addMode=null;D=newD()}render();window.scrollTo(0,0);break;
+    case 'addmode':haptic();S.addMode=el.dataset.m;D=newD();render();window.scrollTo(0,0);break;
+    case 'addback':S.addMode=null;D=newD();render();break;
+    case 'submitsell':submitSell();break;
     case 'range':S.range=el.dataset.r;S.barSel=-1;render();break;
     case 'bar':var i=Number(el.dataset.i);S.barSel=S.barSel===i?-1:i;$('#chartbox').innerHTML=chartHtml();break;
     case 'open':haptic();openSheet(id);break;
@@ -531,6 +723,15 @@ document.addEventListener('input',function(e){
     if(v==null){box.className='profit-live muted';box.textContent='Введите цену, чтобы увидеть прибыль'}
     else{var pr=v-p.buy_price-p.extra_cost;box.className='profit-live '+(pr>=0?'pos':'neg');box.textContent='Прибыль: '+signed(pr)}}
 });
+document.addEventListener('change',function(e){
+  var t=e.target,k=t&&t.dataset?t.dataset.d:null;if(!k)return;
+  D.mx=val('f-mx');D.colorx=val('f-colorx');
+  D[k]=t.value;
+  if(k==='brand'){var b=t.value;D=newD();D.brand=b;D.cat=''}
+  else if(k==='cat'){D.mi='';D.st='';D.ram='';D.net='';D.size='';D.sim='';D.color='';D.mx='';D.colorx=''}
+  else if(k==='mi'){D.st='';D.ram='';D.net='';D.size=''}
+  renderDevice();
+});
 function doSell(){
   var v=parseMoney($('#s-price').value),date=$('#s-date').value||ymd(new Date());
   if(v==null||v<=0){toast('Введите цену продажи, например 38000');return}
@@ -542,14 +743,25 @@ function doExp(){
   Store.expense(S.sheetId,v).then(function(){S.mode=null;renderSheet();render();toast('Расход добавлен')}).catch(fail);
 }
 function submitForm(){
-  var g=function(id){return document.getElementById(id).value.trim()};
-  var model=g('f-model'),price=parseMoney(g('f-price'));
-  if(!model){toast('Укажите модель');return}
+  var nm=currentName();if(nm.err){toast(nm.err);return}
+  var cl=currentColor();if(cl.err){toast(cl.err);return}
+  var C=curCat(),buds=!!(C&&C.type==='buds'),scr=val('f-screen'),bd=val('f-body');
+  if(!buds&&!scr){toast('Выберите состояние экрана');return}
+  if(!bd){toast('Выберите состояние корпуса');return}
+  var price=parseMoney(val('f-price'));
   if(price==null||price<=0){toast('Укажите цену покупки, например 30000');return}
-  var date=g('f-date')||ymd(new Date()),n=new Date();
-  var v={model:model,color:g('f-color')||null,battery:Number(g('f-battery')),cycles:g('f-cycles')?Number(g('f-cycles')):null,screen:g('f-screen')||null,body:g('f-body')||null,imei:g('f-imei')||null,
-    buy_price:price,buy_date:date+' '+(date===ymd(n)?pad(n.getHours())+':'+pad(n.getMinutes())+':00':'12:00:00'),source:g('f-source')||null,note:g('f-note')||null};
-  Store.add(v).then(function(){S.tab='stock';S.q='';render();window.scrollTo(0,0);toast('Телефон добавлен')}).catch(fail);
+  var v={kind:null,model:nm.name,color:cl.color,battery:buds?null:Number(val('f-battery')),cycles:(!buds&&val('f-cycles'))?Number(val('f-cycles')):null,
+    screen:buds?null:scr,body:bd,imei:val('f-imei')||null,buy_price:price,buy_date:stamp(val('f-date')||ymd(new Date())),source:null,note:val('f-note')||null};
+  Store.add(v).then(function(){S.tab='stock';S.addMode=null;D=newD();S.q='';render();window.scrollTo(0,0);toast('Покупка записана')}).catch(fail);
+}
+function submitSell(){
+  var nm=currentName();if(nm.err){toast(nm.err);return}
+  var profit=parseMoney(val('n-profit'));
+  if(profit==null||profit<=0){toast('Укажите, сколько заработали, например 3000');return}
+  var st=stamp(val('n-date')||ymd(new Date()));
+  Store.add({kind:'new',model:nm.name,color:null,battery:null,cycles:null,screen:null,body:null,imei:null,buy_price:0,buy_date:st,source:null,note:val('n-note')||null,
+    extra_cost:0,status:'sold',sell_price:profit,sell_date:st})
+    .then(function(){D=newD();render();window.scrollTo(0,0);toast('Продажа записана: '+signed(profit))}).catch(fail);
 }
 
 /* ---------- запуск ---------- */
