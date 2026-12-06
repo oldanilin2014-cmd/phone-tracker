@@ -70,7 +70,7 @@ h1,h2,h3,p{margin:0}
 .ev-ic.buy{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
 .ev-ic.sell{background:color-mix(in srgb,var(--pos) 15%,transparent);color:var(--pos)}
 .ev-main{flex:1;min-width:0;display:flex;flex-direction:column}
-.ev-main b{font-weight:700;font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-main b{font-weight:700;font-size:14.5px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .ev-main small{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev-amt{flex:none;text-align:right;display:flex;flex-direction:column}
 .ev-amt b{font-size:14.5px;font-weight:700;font-family:var(--f-num);letter-spacing:-.02em}
@@ -122,6 +122,8 @@ h1,h2,h3,p{margin:0}
 .choice{display:flex;align-items:center;gap:14px;width:100%;padding:18px}
 .choice .ev-ic{width:48px;height:48px;border-radius:15px}
 .choice b{display:block;font-size:18px;font-weight:800}
+.seg.full{display:flex;width:100%}
+.seg.full button{flex:1;text-align:center;padding:8px 6px;font-size:13px}
 .choice small{display:block;margin-top:2px;font-size:13px;color:var(--muted);font-weight:600}
 .sel option{background:var(--surface);color:var(--fg)}
 #modelfields:empty,#specfields:empty{display:none}
@@ -301,7 +303,7 @@ function daysOnStock(p){return Math.max(0,Math.floor((Date.now()-parseDT(p.buy_d
 
 /* ---------- состояние ---------- */
 var now0=new Date();
-var S={tab:'home',addMode:null,range:'7',barSel:-1,calY:now0.getFullYear(),calM:now0.getMonth(),selDay:ymd(now0),q:'',sheetId:null,mode:null};
+var S={tab:'home',addMode:null,stockTab:'stock',range:'7',barSel:-1,calY:now0.getFullYear(),calM:now0.getMonth(),selDay:ymd(now0),q:'',sheetId:null,mode:null};
 
 /* ---------- иконки ---------- */
 var IC={
@@ -418,18 +420,38 @@ function viewCal(){
       '<div class="list">'+(ev.length?ev.map(evItem).join(''):'<div class="empty">В этот день покупок и продаж не было</div>')+'</div></div></div>';
 }
 
-function stockItems(){
+function matchQ(p,q){
+  if(!q)return true;
+  var hay=(p.model+' '+(p.color||'')+' '+(p.imei||'')+' '+(p.note||'')).toLowerCase(),qn=q.replace(/\s/g,'');
+  return hay.indexOf(q)>=0||(qn.length>0&&(p.imei||'').toLowerCase().indexOf(qn)>=0);
+}
+function soldItems(){
   var q=S.q.trim().toLowerCase();
-  var l=stockList().filter(function(p){return !q||(p.model+' '+(p.color||'')+' '+(p.imei||'')).toLowerCase().indexOf(q)>=0}).sort(function(a,b){return a.buy_date<b.buy_date?-1:1});
+  var l=sold().filter(function(p){return matchQ(p,q)}).sort(function(a,b){return a.sell_date<b.sell_date?1:-1});
+  if(!l.length)return '<div class="empty">'+(q?'Ничего не найдено':'Проданных пока нет')+'</div>';
+  var more=l.length>100;l=l.slice(0,100);
+  return l.map(function(p){
+    var pr=profitOf(p),d=p.sell_date;
+    var sub=[d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4),p.kind==='new'?'новое':'',p.imei?'IMEI …'+p.imei.slice(-4):''].filter(Boolean).join(' · ');
+    return '<button class="ev" data-act="open" data-id="'+p.id+'"><span class="ev-ic sell">'+IC.up+'</span><span class="ev-main"><b>'+esc(p.model)+'</b><small>'+esc(sub)+'</small></span>'+
+      '<span class="ev-amt"><b class="'+(pr>=0?'pos':'neg')+'">'+signed(pr)+'</b>'+(p.kind==='new'?'':'<small>продан за '+money(p.sell_price)+'</small>')+'</span></button>';
+  }).join('')+(more?'<div class="empty">Показаны первые 100. Уточните поиск.</div>':'');
+}
+function stockItems(){
+  if(S.stockTab==='sold')return soldItems();
+  var q=S.q.trim().toLowerCase();
+  var l=stockList().filter(function(p){return matchQ(p,q)}).sort(function(a,b){return a.buy_date<b.buy_date?-1:1});
   if(!l.length)return '<div class="empty">'+(q?'Ничего не найдено':'Склад пуст')+'</div>';
   return l.map(function(p){var d=daysOnStock(p),bc=d>30?'hot':d>14?'warn':'';
-    return '<button class="ev" data-act="open" data-id="'+p.id+'"><span class="ev-ic buy">'+IC.down+'</span><span class="ev-main"><b>'+esc(p.model)+'</b><small>'+esc([p.color,p.battery!=null?'АКБ '+p.battery+'%':''].filter(Boolean).join(' · '))+'</small></span>'+
+    return '<button class="ev" data-act="open" data-id="'+p.id+'"><span class="ev-ic buy">'+IC.down+'</span><span class="ev-main"><b>'+esc(p.model)+'</b><small>'+esc([p.color,p.battery!=null?'АКБ '+p.battery+'%':'',p.imei?'IMEI …'+p.imei.slice(-4):''].filter(Boolean).join(' · '))+'</small></span>'+
       '<span class="ev-amt"><b>'+money(p.buy_price+p.extra_cost)+'</b><small><span class="badge '+bc+'">'+d+' '+plural(d,'день','дня','дней')+'</span></small></span></button>'}).join('');
 }
 function viewStock(){
-  var st=stockList(),frozen=st.reduce(function(a,p){return a+p.buy_price+p.extra_cost},0);
-  return '<div class="top"><h1>Склад</h1><span>'+st.length+' шт. · '+money(frozen)+'</span></div><div class="stack">'+
-    '<label class="search">'+IC.search+'<input id="q" type="text" placeholder="Модель, цвет или IMEI" value="'+esc(S.q)+'" autocomplete="off"></label>'+
+  var st=stockList(),so=sold(),frozen=st.reduce(function(a,p){return a+p.buy_price+p.extra_cost},0),tot=so.reduce(function(a,p){return a+profitOf(p)},0);
+  var isSold=S.stockTab==='sold';
+  return '<div class="top"><h1>Склад</h1><span>'+(isSold?so.length+' шт. · '+signed(tot):st.length+' шт. · '+money(frozen))+'</span></div><div class="stack">'+
+    '<div class="seg full"><button data-act="stocktab" data-t="stock" class="'+(isSold?'':'on')+'">В наличии · '+st.length+'</button><button data-act="stocktab" data-t="sold" class="'+(isSold?'on':'')+'">Проданные · '+so.length+'</button></div>'+
+    '<label class="search">'+IC.search+'<input id="q" type="text" placeholder="Модель или IMEI" value="'+esc(S.q)+'" autocomplete="off"></label>'+
     '<div class="card"><div class="list" id="stocklist">'+stockItems()+'</div></div></div>';
 }
 
@@ -614,6 +636,7 @@ function viewAdd(){
   }else{
     h+='<div class="row2"><div class="fld"><label for="n-profit">Заработал, ₽</label><input id="n-profit" type="text" inputmode="decimal" placeholder="3000 или 3к" autocomplete="off"></div>'+
       '<div class="fld"><label for="n-date">Дата продажи</label><input id="n-date" type="date" value="'+ymd(new Date())+'"></div></div>'+
+      '<div class="fld"><label for="n-imei">IMEI или серийный номер</label><input id="n-imei" type="text" inputmode="text" placeholder="необязательно, для поиска в «Проданных»" autocomplete="off"></div>'+
       '<div class="fld"><label for="n-note">Заметка</label><textarea id="n-note" placeholder="Необязательно"></textarea></div>'+
       '<button class="btn pos" data-act="submitsell">Записать продажу</button>';
   }
@@ -625,7 +648,7 @@ function newSheetHtml(p){
   var d=p.sell_date;
   var head='<div class="grab"></div><div class="sh-title">'+esc(p.model)+'</div><div class="sh-sub">Новое устройство · продано '+d.slice(8,10)+'.'+d.slice(5,7)+'.'+d.slice(0,4)+'</div>';
   var box='<div class="price-box" style="grid-template-columns:1fr"><div class="kpi"><small>Прибыль</small><b class="pos">'+signed(profitOf(p))+'</b></div></div>';
-  var kv=p.note?'<div class="kv"><div><span>Заметка</span><b>'+esc(p.note)+'</b></div></div>':'';
+  var kv=(p.imei||p.note)?'<div class="kv">'+(p.imei?'<div><span>IMEI</span><b>'+esc(p.imei)+'</b></div>':'')+(p.note?'<div><span>Заметка</span><b>'+esc(p.note)+'</b></div>':'')+'</div>':'';
   var act=S.mode==='del'?'<p class="muted" style="font-weight:600;margin-bottom:12px">Запись удалится навсегда. Продолжить?</p><div class="btns"><button class="btn ghost" data-act="cancelmode">Отмена</button><button class="btn danger" data-act="dodel">Да, удалить</button></div>':'<button class="btn danger" data-act="delmode">Удалить</button>';
   return head+box+kv+act;
 }
@@ -686,6 +709,7 @@ document.addEventListener('click',function(e){
     case 'tab':haptic();S.tab=el.dataset.tab;S.barSel=-1;if(S.tab==='add'){S.addMode=null;D=newD()}render();window.scrollTo(0,0);break;
     case 'addmode':haptic();S.addMode=el.dataset.m;D=newD();render();window.scrollTo(0,0);break;
     case 'addback':S.addMode=null;D=newD();render();break;
+    case 'stocktab':S.stockTab=el.dataset.t;S.q='';render();break;
     case 'submitsell':submitSell();break;
     case 'range':S.range=el.dataset.r;S.barSel=-1;render();break;
     case 'bar':var i=Number(el.dataset.i);S.barSel=S.barSel===i?-1:i;$('#chartbox').innerHTML=chartHtml();break;
@@ -752,14 +776,14 @@ function submitForm(){
   if(price==null||price<=0){toast('Укажите цену покупки, например 30000');return}
   var v={kind:null,model:nm.name,color:cl.color,battery:buds?null:Number(val('f-battery')),cycles:(!buds&&val('f-cycles'))?Number(val('f-cycles')):null,
     screen:buds?null:scr,body:bd,imei:val('f-imei')||null,buy_price:price,buy_date:stamp(val('f-date')||ymd(new Date())),source:null,note:val('f-note')||null};
-  Store.add(v).then(function(){S.tab='stock';S.addMode=null;D=newD();S.q='';render();window.scrollTo(0,0);toast('Покупка записана')}).catch(fail);
+  Store.add(v).then(function(){S.tab='stock';S.stockTab='stock';S.addMode=null;D=newD();S.q='';render();window.scrollTo(0,0);toast('Покупка записана')}).catch(fail);
 }
 function submitSell(){
   var nm=currentName();if(nm.err){toast(nm.err);return}
   var profit=parseMoney(val('n-profit'));
   if(profit==null||profit<=0){toast('Укажите, сколько заработали, например 3000');return}
   var st=stamp(val('n-date')||ymd(new Date()));
-  Store.add({kind:'new',model:nm.name,color:null,battery:null,cycles:null,screen:null,body:null,imei:null,buy_price:0,buy_date:st,source:null,note:val('n-note')||null,
+  Store.add({kind:'new',model:nm.name,color:null,battery:null,cycles:null,screen:null,body:null,imei:val('n-imei')||null,buy_price:0,buy_date:st,source:null,note:val('n-note')||null,
     extra_cost:0,status:'sold',sell_price:profit,sell_date:st})
     .then(function(){D=newD();render();window.scrollTo(0,0);toast('Продажа записана: '+signed(profit))}).catch(fail);
 }
